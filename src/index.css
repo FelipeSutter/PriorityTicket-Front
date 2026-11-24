@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    /* PriorityTicket palette
+       primary  #361EB1 -> 247 71% 40%
+       bg page  #F9FAFA -> 240 11% 98%
+       fg text  #151619 -> 220 7% 9%
+       border   #E3E5E8 -> 220 7% 90%
+       muted fg #858B99 -> 222 8% 56%
+       sidebar  #00002D -> 240 100% 9%
+    */
+    --background: 240 11% 98%;
+    --foreground: 220 7% 9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 7% 9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 7% 9%;
+
+    --primary: 247 71% 40%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 7% 90%;
+    --secondary-foreground: 220 7% 9%;
+
+    --muted: 220 8% 95%;
+    --muted-foreground: 222 8% 56%;
+
+    --accent: 247 78% 29%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 60% 53%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 220 7% 90%;
+    --input: 220 7% 90%;
+    --ring: 247 71% 40%;
+
+    --radius: 0.625rem;
+
+    /* Brand scale (Principal blues) */
+    --brand-light: 247 71% 40%;     /* #361EB1 */
+    --brand-mid: 248 76% 39%;       /* #2F18B0 */
+    --brand-dark: 248 78% 29%;      /* #1F1084 */
+    --brand-deeper: 249 82% 19%;    /* #100859 */
+    --brand-deepest: 240 100% 9%;   /* #00002D */
+
+    /* Feedback colors */
+    --feedback-danger: 0 60% 53%;     /* #D03E3E */
+    --feedback-open: 340 56% 52%;     /* #CC3D6A */
+    --feedback-progress: 222 56% 49%; /* #355EC5 */
+    --feedback-done: 95 56% 35%;      /* #508B26 */
+
+    /* Sidebar uses brand-deepest (#00002D) */
+    --sidebar-background: 240 100% 9%;
+    --sidebar-foreground: 0 0% 95%;
+    --sidebar-primary: 247 71% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 248 78% 14%;
+    --sidebar-accent-foreground: 0 0% 95%;
+    --sidebar-border: 248 40% 18%;
+    --sidebar-ring: 247 71% 40%;
+  }
+
+  .dark {
+    --background: 246 100% 9%;
+    --foreground: 0 0% 95%;
+
+    --card: 248 78% 14%;
+    --card-foreground: 0 0% 95%;
+
+    --popover: 248 78% 14%;
+    --popover-foreground: 0 0% 95%;
+
+    --primary: 247 72% 50%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 248 40% 20%;
+    --secondary-foreground: 0 0% 95%;
+
+    --muted: 248 40% 18%;
+    --muted-foreground: 240 10% 60%;
+
+    --accent: 247 72% 45%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 248 40% 22%;
+    --input: 248 40% 22%;
+    --ring: 247 72% 50%;
+
+    --sidebar-background: 248 78% 12%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 247 72% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 248 40% 18%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 248 40% 20%;
+    --sidebar-ring: 247 72% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
