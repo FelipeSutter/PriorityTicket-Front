@@ -33,8 +33,9 @@ export const variableService = {
     }
     return apiRequest<Variable>(`/Variable/${id}`);
   },
+  /** Lista completa de variáveis ativas (o back-end devolve um array) */
   list() {
-    return variableService.listPaged().then((r) => r.data);
+    return variableService.listPaged({ pageSize: 1000 }).then((r) => r.data);
   },
   listPaged(params: PageRequest = {}): Promise<PagedResult<Variable>> {
     const { page = 1, pageSize = 10 } = params;
@@ -64,8 +65,14 @@ export const variableService = {
     }
     return apiRequest<Variable>(`/Variable/${id}`, { method: "PUT", body: payload });
   },
+  /** Exclusão lógica: a variável continua nos chamados já criados */
   remove(id: string) {
     if (USE_MOCK) {
+      mockState.tickets.forEach((t) =>
+        t.variables?.forEach((v) => {
+          if (v.variableId === id) v.variableDeleted = true;
+        }),
+      );
       mockState.variables = mockState.variables.filter((x) => x.id !== id);
       return delay(undefined as void);
     }

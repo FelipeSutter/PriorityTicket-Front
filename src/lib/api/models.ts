@@ -50,7 +50,10 @@ export interface TicketVariable {
   variableId: string;
   variableName: string;
   value: number;
+  /** Peso da variável no momento em que o chamado foi criado */
   weightApplied: number;
+  /** true quando a variável foi excluída depois da criação do chamado */
+  variableDeleted?: boolean;
   createdAt: string;
 }
 
@@ -69,7 +72,7 @@ export interface Ticket {
   priorityScore: number;
   variables?: TicketVariable[];
   createdAt: string;
-  updatedAt: string;
+  updatedAt: string | null;
 }
 
 export interface Comment {
@@ -120,12 +123,37 @@ export interface UpdateTicketRequest {
   status?: StatusEnum;
 }
 
+/** Filtros da listagem de chamados (aplicados no back-end, antes da paginação) */
+export interface TicketListFilters {
+  status?: StatusEnum;
+  priorityLevel?: PriorityLevelEnum;
+  search?: string;
+}
+
+// User payloads
+
+/** Role é opcional: sem ela o back-end mantém a função atual. Só Admin altera role. */
+export interface UpdateUserRequest {
+  name: string;
+  email: string;
+  role?: RoleEnum;
+}
+
 // Paginação
 
 export interface PageRequest {
   page?: number;
   pageSize?: number;
 }
+
+/** Status que analistas/administradores podem escolher (os demais são definidos pelo sistema) */
+export const MANUAL_STATUSES: StatusEnum[] = [
+  StatusEnum.ABERTO,
+  StatusEnum.EM_PROGRESSO,
+  StatusEnum.RESOLVIDO,
+  StatusEnum.FECHADO,
+  StatusEnum.CANCELADO,
+];
 
 export interface PagedResult<T> {
   data: T[];

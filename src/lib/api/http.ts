@@ -2,8 +2,9 @@ import { API_BASE_URL } from "./config";
 import type { PagedResult } from "./models";
 
 /**
- * Token JWT em memória. Definido pelo AuthProvider via setAuthToken().
- * Nunca persistido em localStorage por requisito de segurança do backend.
+ * Token JWT usado nas requisições. Definido pelo AuthProvider via setAuthToken().
+ * O AuthProvider guarda a sessão em sessionStorage (some ao fechar a aba) e
+ * descarta o token quando ele expira.
  */
 let authToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
@@ -110,14 +111,17 @@ export function normalizePaged<T>(
   pageSize: number,
 ): PagedResult<T> {
   if (Array.isArray(raw)) {
+    // Endpoints sem paginação no servidor (ex.: /User/list, /Variable/list): pagina no cliente
     const total = raw.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const start = (page - 1) * pageSize;
     return {
-      data: raw as T[],
+      data: (raw as T[]).slice(start, start + pageSize),
       page,
       pageSize,
       totalItems: total,
-      totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      hasNextPage: false,
+      totalPages,
+      hasNextPage: page < totalPages,
       hasPreviousPage: page > 1,
     };
   }

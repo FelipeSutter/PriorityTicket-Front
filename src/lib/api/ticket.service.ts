@@ -1,53 +1,67 @@
 import { apiRequest, normalizePaged } from "./http";
 import { USE_MOCK } from "./config";
-import { delay, genId, mockNow, mockState, mockVariables } from "./mock/db";
+import { delay, genId, mockNow, mockState, rankTickets } from "./mock/db";
+import { calculateScore, priorityFromScore } from "./priority";
 import {
-  PriorityLevelEnum,
+  RoleEnum,
   StatusEnum,
   type CreateTicketRequest,
   type PagedResult,
   type PageRequest,
   type Ticket,
+  type TicketListFilters,
   type UpdateTicketRequest,
 } from "./models";
 
-function priorityFromScore(score: number): PriorityLevelEnum {
-  if (score < 0) return PriorityLevelEnum.NAO_PRIORIZADO;
-  switch (true) {
-    case score >= 4.5:
-      return PriorityLevelEnum.CRITICA;
-    case score >= 3.5:
-      return PriorityLevelEnum.ALTA;
-    case score >= 2:
-      return PriorityLevelEnum.MEDIA;
-    default:
-      return PriorityLevelEnum.BAIXA;
-  }
+type ListParams = PageRequest & TicketListFilters;
+
+/** Monta a query string de paginação + filtros (filtros vazios não são enviados) */
+function buildQuery({ page = 1, pageSize = 10, status, priorityLevel, search }: ListParams) {
+  const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (status !== undefined) qs.set("status", String(status));
+  if (priorityLevel !== undefined) qs.set("priorityLevel", String(priorityLevel));
+  if (search?.trim()) qs.set("search", search.trim());
+  return qs.toString();
+}
+
+/** Aplica no mock os mesmos filtros que o back-end aplica no banco */
+function applyMockFilters(items: Ticket[], { status, priorityLevel, search }: TicketListFilters) {
+  const term = search?.trim().toLowerCase();
+  return items.filter(
+    (t) =>
+      (status === undefined || t.status === status) &&
+      (priorityLevel === undefined || t.priorityLevel === priorityLevel) &&
+      (!term ||
+        t.name.toLowerCase().includes(term) ||
+        t.description.toLowerCase().includes(term)),
+  );
+}
+
+function mockCurrentUser() {
+  return mockState.users.find((u) => u.id === mockState.currentUserId);
 }
 
 export const ticketService = {
   create(payload: CreateTicketRequest) {
     if (USE_MOCK) {
-      const user =
-        mockState.users.find((u) => u.id === payload.userId) ??
-        mockState.users[0];
+      const user = mockCurrentUser() ?? mockState.users[0];
       const id = genId("t");
       const variables = payload.variables.map((v) => {
-        const def = mockVariables.find((x) => x.id === v.variableId);
+        const def = mockState.variables.find((x) => x.id === v.variableId);
         return {
           id: `tv-${id}-${v.variableId}`,
           ticketId: id,
           variableId: v.variableId,
           variableName: def?.name ?? "Variável",
           value: v.value,
-          weightApplied: +(v.value * (def?.weight ?? 0)).toFixed(2),
+          // Igual ao back-end: guarda o PESO da variável no momento da criação
+          weightApplied: def?.weight ?? 0,
+          variableDeleted: false,
           createdAt: mockNow(),
         };
       });
 
-      const score = +variables
-        .reduce((s, v) => s + v.weightApplied, 0)
-        .toFixed(2);
+      const score = calculateScore(variables.map((v) => ({ value: v.value, weight: v.weightApplied })));
       const ticket: Ticket = {
         id,
         name: payload.name,
@@ -58,18 +72,15 @@ export const ticketService = {
         userUpdatedId: null,
         userUpdatedName: null,
         userUpdatedEmail: null,
-        // Cria como "Pendente priorização" + "Não priorizado" e em seguida prioriza
-        status: StatusEnum.PENDENTE_PRIORIZACAO,
-        priorityLevel: PriorityLevelEnum.NAO_PRIORIZADO,
-        priorityScore: 0,
+        // O back-end cria como "Pendente priorização" e prioriza em segundo plano;
+        // no mock a priorização é imediata.
+        status: StatusEnum.ABERTO,
+        priorityLevel: priorityFromScore(score),
+        priorityScore: score,
         variables,
         createdAt: mockNow(),
         updatedAt: mockNow(),
       };
-      // Priorização imediata (espelhando o back-end)
-      ticket.priorityScore = score;
-      ticket.priorityLevel = priorityFromScore(score);
-      ticket.status = StatusEnum.ABERTO;
       mockState.tickets.unshift(ticket);
       return delay(ticket);
     }
@@ -85,31 +96,28 @@ export const ticketService = {
     return apiRequest<Ticket>(`/Ticket/${id}`);
   },
 
-  listAll(params: PageRequest = {}): Promise<PagedResult<Ticket>> {
+  /** Ranking com todos os chamados (Analista/Admin) */
+  listAll(params: ListParams = {}): Promise<PagedResult<Ticket>> {
     const { page = 1, pageSize = 10 } = params;
     if (USE_MOCK) {
-      const all = [...mockState.tickets].sort(
-        (a, b) => b.priorityScore - a.priorityScore,
-      );
+      const all = rankTickets(applyMockFilters(mockState.tickets, params));
       return delay(paginate<Ticket>(all, page, pageSize));
     }
-    return apiRequest<unknown>(
-      `/Ticket?page=${page}&pageSize=${pageSize}`,
-    ).then((res) => normalizePaged<Ticket>(res, page, pageSize));
+    return apiRequest<unknown>(`/Ticket?${buildQuery(params)}`).then((res) =>
+      normalizePaged<Ticket>(res, page, pageSize),
+    );
   },
 
-  listMine(params: PageRequest = {}): Promise<PagedResult<Ticket>> {
+  /** Chamados criados pelo usuário autenticado */
+  listMine(params: ListParams = {}): Promise<PagedResult<Ticket>> {
     const { page = 1, pageSize = 10 } = params;
     if (USE_MOCK) {
-      const uid = mockState.currentUserId;
-      const mine = mockState.tickets
-        .filter((t) => t.userId === uid)
-        .sort((a, b) => b.priorityScore - a.priorityScore);
-      return delay(paginate<Ticket>(mine, page, pageSize));
+      const mine = mockState.tickets.filter((t) => t.userId === mockState.currentUserId);
+      return delay(paginate<Ticket>(rankTickets(applyMockFilters(mine, params)), page, pageSize));
     }
-    return apiRequest<unknown>(
-      `/Ticket/user?page=${page}&pageSize=${pageSize}`,
-    ).then((res) => normalizePaged<Ticket>(res, page, pageSize));
+    return apiRequest<unknown>(`/Ticket/user?${buildQuery(params)}`).then((res) =>
+      normalizePaged<Ticket>(res, page, pageSize),
+    );
   },
 
   update(id: string, payload: UpdateTicketRequest) {
@@ -119,61 +127,57 @@ export const ticketService = {
       Object.assign(t, payload, { updatedAt: mockNow() });
       return delay(t);
     }
-    return apiRequest<Ticket>(`/Ticket/${id}`, {
-      method: "PUT",
-      body: payload,
-    });
+    return apiRequest<Ticket>(`/Ticket/${id}`, { method: "PUT", body: payload });
   },
+
   /**
-   * Altera status e (se necessário) atribui o ticket ao usuário atuante.
-   * Regra: o criador do chamado NÃO pode assumi-lo.
+   * Altera o status e atribui o chamado a quem alterou.
+   * Regras (validadas também pela API): só Analista/Admin; o criador não pode assumi-lo;
+   * um chamado já atribuído não pode ser transferido.
    */
   changeStatus(id: string, status: StatusEnum, actingUserId: string) {
     if (USE_MOCK) {
       const t = mockState.tickets.find((x) => x.id === id);
       if (!t) return Promise.reject(new Error("Ticket não encontrado"));
+      const acting = mockState.users.find((u) => u.id === actingUserId);
+      if (!acting || acting.role === RoleEnum.User) {
+        return Promise.reject(new Error("Somente analistas e administradores podem atualizar chamados."));
+      }
       if (t.userId === actingUserId) {
-        return Promise.reject(
-          new Error(
-            "O criador do chamado não pode assumi-lo nem alterar seu status.",
-          ),
-        );
+        return Promise.reject(new Error("O criador do chamado não pode assumi-lo nem alterar seu status."));
       }
       if (t.userUpdatedId && t.userUpdatedId !== actingUserId) {
         return Promise.reject(
-          new Error(
-            "Este chamado já está atribuído a outro analista e não pode ser transferido.",
-          ),
+          new Error("Este chamado já está atribuído a outro analista e não pode ser transferido."),
         );
       }
-      const acting = mockState.users.find((u) => u.id === actingUserId);
       t.status = status;
-      t.userUpdatedId = acting?.id ?? actingUserId;
-      t.userUpdatedName = acting?.name ?? null;
-      t.userUpdatedEmail = acting?.email ?? null;
+      t.userUpdatedId = acting.id;
+      t.userUpdatedName = acting.name;
+      t.userUpdatedEmail = acting.email;
       t.updatedAt = mockNow();
       return delay(t);
     }
-    // Back-end espera { name, description, status } no PUT /Ticket/{id}
+    // O back-end espera { name, description, status } no PUT /Ticket/{id}
     return apiRequest<Ticket>(`/Ticket/${id}`).then((current) =>
       apiRequest<Ticket>(`/Ticket/${id}`, {
         method: "PUT",
-        body: {
-          name: current.name,
-          description: current.description,
-          status,
-        },
+        body: { name: current.name, description: current.description, status },
       }),
     );
   },
 
+  /** Recalcula a prioridade com os pesos atuais das variáveis (Analista/Admin) */
   reprioritize(id: string) {
     if (USE_MOCK) {
       const t = mockState.tickets.find((x) => x.id === id);
       if (!t) return Promise.reject(new Error("Ticket não encontrado"));
-      const score = +t.variables
-        .reduce((s, v) => s + v.weightApplied, 0)
-        .toFixed(2);
+      const score = calculateScore(
+        (t.variables ?? []).map((v) => ({
+          value: v.value,
+          weight: mockState.variables.find((x) => x.id === v.variableId)?.weight ?? v.weightApplied,
+        })),
+      );
       t.priorityScore = score;
       t.priorityLevel = priorityFromScore(score);
       t.status = StatusEnum.REPRIORIZADO;
@@ -192,19 +196,10 @@ export const ticketService = {
   },
 };
 
-function paginate<T>(
-  items: T[],
-  page: number,
-  pageSize: number,
-): PagedResult<T> {
+function paginate<T>(items: T[], page: number, pageSize: number): PagedResult<T> {
   const start = (page - 1) * pageSize;
   return normalizePaged<T>(
-    {
-      data: items.slice(start, start + pageSize),
-      totalItems: items.length,
-      page,
-      pageSize,
-    },
+    { data: items.slice(start, start + pageSize), totalItems: items.length, page, pageSize },
     page,
     pageSize,
   );

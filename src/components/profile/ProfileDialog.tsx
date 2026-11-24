@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function ProfileDialog({ open, onOpenChange }: Props) {
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const { toast } = useToast();
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -36,7 +36,9 @@ export function ProfileDialog({ open, onOpenChange }: Props) {
     if (!user) return;
     setSaving(true);
     try {
-      await userService.update(user.id, { name, email });
+      // Sem "role" no corpo: o back-end mantém a função atual do usuário
+      const updated = await userService.update(user.id, { name: name.trim(), email: email.trim() });
+      updateUser({ name: updated?.name ?? name.trim(), email: updated?.email ?? email.trim() });
       toast({ title: "Perfil atualizado com sucesso" });
       onOpenChange(false);
     } catch (err) {

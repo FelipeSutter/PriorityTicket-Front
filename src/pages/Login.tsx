@@ -141,9 +141,9 @@ const Login = () => {
               Priorização Inteligente
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-primary-foreground/80">
-              Automatize a triagem dos seus chamados de TI com inteligência
-              artificial e garanta que os problemas mais críticos sejam
-              resolvidos primeiro.
+              Automatize a triagem dos seus chamados de TI com um modelo de
+              pontuação ponderada e garanta que os problemas mais críticos
+              sejam resolvidos primeiro.
             </p>
           </div>
         </div>

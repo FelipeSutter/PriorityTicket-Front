@@ -119,8 +119,7 @@ const Register = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={String(RoleEnum.User)}>Usuário Final</SelectItem>
-                  <SelectItem value={String(RoleEnum.Manager)}>Analista / Gerente</SelectItem>
-                  <SelectItem value={String(RoleEnum.Admin)}>Administrador</SelectItem>
+                  <SelectItem value={String(RoleEnum.Manager)}>Analista</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -190,9 +189,9 @@ const Register = () => {
               Priorização Inteligente
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-primary-foreground/80">
-              Automatize a triagem dos seus chamados de TI com inteligência
-              artificial e garanta que os problemas mais críticos sejam
-              resolvidos primeiro.
+              Automatize a triagem dos seus chamados de TI com um modelo de
+              pontuação ponderada e garanta que os problemas mais críticos
+              sejam resolvidos primeiro.
             </p>
           </div>
         </div>

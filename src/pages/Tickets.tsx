@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { ticketService } from "@/lib/api/ticket.service";
-import { userService } from "@/lib/api/user.service";
 import {
   PRIORITY_LABELS,
   PriorityLevelEnum,
@@ -23,14 +22,16 @@ import {
   STATUS_LABELS,
   StatusEnum,
   type Ticket,
-  type User,
+  type TicketListFilters,
 } from "@/lib/api/models";
+import { API_BASE_URL } from "@/lib/api/config";
 import { TicketStatusLabel } from "@/components/tickets/TicketStatusLabel";
 import { TicketPriorityLabel } from "@/components/tickets/TicketPriorityLabel";
 import { formatDateTime } from "@/lib/utils/avatar";
 import { ApiError } from "@/lib/api/http";
 
 const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 400;
 
 export default function Tickets() {
   const { user } = useAuth();
@@ -44,54 +45,46 @@ export default function Tickets() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
-  const userCache = useRef<Map<string, User>>(new Map());
-  const [, setUserLookupTick] = useState(0);
+
+  const isStaff = user?.role === RoleEnum.Admin || user?.role === RoleEnum.Manager;
+
+  // Evita uma requisição por tecla digitada
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  // Filtros mudaram: volta para a primeira página
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, statusFilter, priorityFilter]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const loader =
-      user?.role === RoleEnum.Admin || user?.role === RoleEnum.Manager
-        ? ticketService.listAll({ page, pageSize: PAGE_SIZE })
-        : ticketService.listMine({ page, pageSize: PAGE_SIZE });
+
+    // Os filtros são aplicados no back-end, antes da paginação, e a ordem já vem
+    // no ranking de prioridade (ativos primeiro, depois nível, score e data).
+    const filters: TicketListFilters = {
+      status: statusFilter === "all" ? undefined : (Number(statusFilter) as StatusEnum),
+      priorityLevel: priorityFilter === "all" ? undefined : (Number(priorityFilter) as PriorityLevelEnum),
+      search: debouncedSearch || undefined,
+    };
+    const params = { page, pageSize: PAGE_SIZE, ...filters };
+    const loader = isStaff ? ticketService.listAll(params) : ticketService.listMine(params);
+
     loader
       .then((data) => {
         if (cancelled) return;
-        const items = data?.data ?? [];
-        setTickets(items);
+        setTickets(data?.data ?? []);
         setTotal(data?.totalItems ?? 0);
-        setTotalPages(data?.totalPages ?? 1);
+        setTotalPages(data?.totalPages || 1);
         setHasNextPage(!!data?.hasNextPage);
         setHasPreviousPage(!!data?.hasPreviousPage);
-        // Enriquecer com nome do criador / analista responsável quando o back não envia
-        const idsToFetch = new Set<string>();
-        for (const t of items) {
-          if (!t.userName && t.userId && !userCache.current.has(t.userId)) {
-            idsToFetch.add(t.userId);
-          }
-          if (
-            !t.userUpdatedName &&
-            t.userUpdatedId &&
-            !userCache.current.has(t.userUpdatedId)
-          ) {
-            idsToFetch.add(t.userUpdatedId);
-          }
-        }
-        if (idsToFetch.size > 0) {
-          Promise.all(
-            Array.from(idsToFetch).map((id) =>
-              userService.get(id).then(
-                (u) => userCache.current.set(id, u),
-                () => undefined,
-              ),
-            ),
-          ).then(() => {
-            if (!cancelled) setUserLookupTick((n) => n + 1);
-          });
-        }
       })
       .catch((err: ApiError) => {
         if (cancelled) return;
@@ -108,44 +101,26 @@ export default function Tickets() {
     return () => {
       cancelled = true;
     };
-  }, [user, toast, page]);
-
-  // Reset de página quando filtros mudam
-  useEffect(() => {
-    setPage(1);
-  }, [search, statusFilter, priorityFilter]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return tickets
-      .filter((t) => {
-        if (statusFilter !== "all" && String(t.status) !== statusFilter) return false;
-        if (priorityFilter !== "all" && String(t.priorityLevel) !== priorityFilter) return false;
-        if (!term) return true;
-        return (
-          t.name.toLowerCase().includes(term) ||
-          t.description?.toLowerCase().includes(term)
-        );
-      })
-      .sort((a, b) => b.priorityScore - a.priorityScore);
-  }, [tickets, search, statusFilter, priorityFilter]);
+  }, [isStaff, toast, page, debouncedSearch, statusFilter, priorityFilter]);
 
   const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, total);
+  const hasFilters = !!debouncedSearch || statusFilter !== "all" || priorityFilter !== "all";
 
   return (
     <div className="mx-auto max-w-7xl">
       {/* Header com filtros */}
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <h1 className="text-3xl font-bold text-primary">Meus chamados</h1>
+        <h1 className="text-3xl font-bold text-primary">{isStaff ? "Chamados" : "Meus chamados"}</h1>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Chamados"
+              placeholder="Buscar título ou descrição"
               className="w-full bg-background pl-9 sm:w-56"
+              maxLength={200}
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -203,38 +178,45 @@ export default function Tickets() {
           <div className="px-6 py-16 text-center">
             <p className="text-sm text-destructive">{error}</p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Verifique se a API .NET está rodando em <code>https://localhost:7263</code> e
-              se o CORS permite este domínio.
+              Verifique se a API .NET está rodando em <code>{API_BASE_URL}</code> e se o CORS
+              permite este domínio.
             </p>
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && tickets.length === 0 && (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-medium text-foreground">Nenhum chamado encontrado</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Quando houver chamados, eles aparecerão ranqueados por prioridade.
+              {hasFilters
+                ? "Nenhum chamado corresponde aos filtros selecionados."
+                : "Quando houver chamados, eles aparecerão ranqueados por prioridade."}
             </p>
           </div>
         )}
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && tickets.length > 0 && (
           <div className="divide-y divide-border">
-            {filtered.map((t) => (
+            {tickets.map((t) => (
               <div
                 key={t.id}
                 className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[140px_1fr_1.4fr_140px_140px_140px_100px] lg:items-center lg:gap-4"
               >
-                <div className="text-sm text-muted-foreground">{formatDateTime(t.updatedAt)}</div>
+                <div className="text-sm text-muted-foreground">
+                  {formatDateTime(t.updatedAt ?? t.createdAt)}
+                </div>
                 <div className="text-sm text-foreground">
-                  {t.userUpdatedName ??
-                    (t.userUpdatedId ? userCache.current.get(t.userUpdatedId)?.name : undefined) ??
-                    t.userName ??
-                    (t.userId ? userCache.current.get(t.userId)?.name : undefined) ??
-                    "—"}
+                  {t.userUpdatedName ?? (
+                    <span className="text-muted-foreground">Sem analista</span>
+                  )}
                 </div>
                 <div className="col-span-2 text-sm font-medium text-foreground lg:col-span-1">
                   {t.name}
+                  {isStaff && t.userName && (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      Aberto por {t.userName}
+                    </span>
+                  )}
                 </div>
                 <div>
                   <TicketStatusLabel status={t.status as StatusEnum} />
@@ -243,7 +225,9 @@ export default function Tickets() {
                   <TicketPriorityLabel level={t.priorityLevel as PriorityLevelEnum} />
                 </div>
                 <div className="text-sm font-medium text-foreground">
-                  {t.priorityScore.toFixed(2)}
+                  {t.priorityLevel === PriorityLevelEnum.NAO_PRIORIZADO
+                    ? "—"
+                    : Number(t.priorityScore).toFixed(2)}
                 </div>
                 <div className="text-right">
                   <Link

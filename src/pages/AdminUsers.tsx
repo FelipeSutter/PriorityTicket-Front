@@ -75,10 +75,6 @@ export default function AdminUsers() {
     setPage(1);
   }, [search]);
 
-  if (user && user.role !== RoleEnum.Admin) {
-    return <Navigate to="/chamados" replace />;
-  }
-
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return users;
@@ -86,6 +82,11 @@ export default function AdminUsers() {
       (u) => u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term),
     );
   }, [users, search]);
+
+  // Depois de todos os hooks (regra de hooks do React)
+  if (user && user.role !== RoleEnum.Admin) {
+    return <Navigate to="/chamados" replace />;
+  }
 
   const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, total);
@@ -230,7 +231,9 @@ export default function AdminUsers() {
             <AlertDialogDescription>
               Esta ação não pode ser desfeita. O usuário{" "}
               <span className="font-medium text-foreground">{toDelete?.name}</span> (
-              {toDelete?.email}) será removido permanentemente.
+              {toDelete?.email}) será removido permanentemente, junto com os chamados que ele
+              abriu e os comentários dele. Os chamados que ele assumiu como analista continuam
+              existindo, sem analista responsável.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

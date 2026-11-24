@@ -218,7 +218,8 @@ export function VariableFormDialog({ open, onOpenChange, variable, onSaved }: Pr
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir variável?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. A variável "{variable?.name}" será removida.
+              A variável "{variable?.name}" deixará de aparecer na criação de novos chamados e
+              liberará o peso dela. Os chamados já criados continuam com a nota e o peso aplicados.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

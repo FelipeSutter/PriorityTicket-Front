@@ -66,15 +66,16 @@ export default function AdminVariables() {
     setPage(1);
   }, [search]);
 
-  if (user && user.role !== RoleEnum.Admin) {
-    return <Navigate to="/chamados" replace />;
-  }
-
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return variables;
     return variables.filter((v) => v.name.toLowerCase().includes(term));
   }, [variables, search]);
+
+  // Depois de todos os hooks (regra de hooks do React)
+  if (user && user.role !== RoleEnum.Admin) {
+    return <Navigate to="/chamados" replace />;
+  }
 
   const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, total);

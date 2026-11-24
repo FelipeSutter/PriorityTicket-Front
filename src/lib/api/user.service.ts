@@ -6,6 +6,7 @@ import type {
   PagedResult,
   PageRequest,
   RegisterRequest,
+  UpdateUserRequest,
   User,
 } from "./models";
 
@@ -36,8 +37,9 @@ export const userService = {
     }
     return apiRequest<User>(`/User/${id}`);
   },
+  /** Lista completa (o back-end devolve um array, sem paginação no servidor) */
   list() {
-    return userService.listPaged().then((r) => r.data);
+    return userService.listPaged({ pageSize: 1000 }).then((r) => r.data);
   },
   listPaged(params: PageRequest = {}): Promise<PagedResult<User>> {
     const { page = 1, pageSize = 10 } = params;
@@ -64,7 +66,8 @@ export const userService = {
       `/User/list?page=${page}&pageSize=${pageSize}`,
     ).then((res) => normalizePaged<User>(res, page, pageSize));
   },
-  update(id: string, payload: Partial<RegisterRequest>) {
+  /** Atualiza nome/e-mail. Sem `role`, o back-end mantém a função atual. */
+  update(id: string, payload: UpdateUserRequest) {
     if (USE_MOCK) {
       const u = mockState.users.find((x) => x.id === id);
       if (!u) return Promise.reject(new Error("Usuário não encontrado"));

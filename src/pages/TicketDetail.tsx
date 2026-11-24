@@ -16,15 +16,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { ticketService } from "@/lib/api/ticket.service";
 import { commentService } from "@/lib/api/comment.service";
-import { userService } from "@/lib/api/user.service";
 import {
+  MANUAL_STATUSES,
   PriorityLevelEnum,
   RoleEnum,
   STATUS_LABELS,
   StatusEnum,
   type Comment,
   type Ticket,
-  type User,
 } from "@/lib/api/models";
 import { TicketStatusLabel } from "@/components/tickets/TicketStatusLabel";
 import { TicketPriorityLabel } from "@/components/tickets/TicketPriorityLabel";
@@ -42,8 +41,6 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [creator, setCreator] = useState<User | null>(null);
-  const [assignee, setAssignee] = useState<User | null>(null);
 
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
@@ -59,19 +56,6 @@ export default function TicketDetail() {
         if (cancelled) return;
         setTicket(t);
         setComments(c ?? []);
-        // Buscar dados do criador / analista quando não vierem embutidos
-        if (t.userId && !t.userName) {
-          userService.get(t.userId).then(
-            (u) => !cancelled && setCreator(u),
-            () => undefined,
-          );
-        }
-        if (t.userUpdatedId && !t.userUpdatedName) {
-          userService.get(t.userUpdatedId).then(
-            (u) => !cancelled && setAssignee(u),
-            () => undefined,
-          );
-        }
       })
       .catch((err: ApiError) => {
         if (cancelled) return;
@@ -147,8 +131,10 @@ export default function TicketDetail() {
   const isCreator = !!user && !!ticket && ticket.userId === user.id;
   const hasOtherAssignee =
     !!user && !!ticket && !!ticket.userUpdatedId && ticket.userUpdatedId !== user.id;
-  // Pode alterar status: staff, não é o criador e (não tem analista OU é o analista responsável)
-  const canChangeStatus = isStaff && !!ticket && !isCreator && !hasOtherAssignee;
+  const isPending = !!ticket && ticket.status === StatusEnum.PENDENTE_PRIORIZACAO;
+  // Pode alterar status: staff, não é o criador, (não tem analista OU é o analista responsável)
+  // e o chamado já foi priorizado. A API valida as mesmas regras.
+  const canChangeStatus = isStaff && !!ticket && !isCreator && !hasOtherAssignee && !isPending;
 
   const handleChangeStatus = async (newStatus: string) => {
     if (!ticket || !user) return;
@@ -157,17 +143,7 @@ export default function TicketDetail() {
     setUpdatingStatus(true);
     try {
       const updated = await ticketService.changeStatus(ticket.id, status, user.id);
-      // Enriquece com dados do analista atuante caso o back-end não devolva
-      setTicket({
-        ...updated,
-        userUpdatedId: updated.userUpdatedId ?? user.id,
-        userUpdatedName: updated.userUpdatedName?.trim()
-          ? updated.userUpdatedName
-          : user.name,
-        userUpdatedEmail: updated.userUpdatedEmail?.trim()
-          ? updated.userUpdatedEmail
-          : user.email,
-      });
+      setTicket(updated);
       toast({
         title: "Status atualizado",
         description: `Chamado agora está como "${STATUS_LABELS[status]}". Você foi atribuído como responsável.`,
@@ -235,18 +211,17 @@ export default function TicketDetail() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.values(StatusEnum)
-                        .filter((v) => typeof v === "number")
-                        .filter(
-                          (s) =>
-                            s !== StatusEnum.PENDENTE_PRIORIZACAO &&
-                            s !== StatusEnum.REPRIORIZADO,
-                        )
-                        .map((s) => (
-                          <SelectItem key={s} value={String(s)}>
-                            {STATUS_LABELS[s as StatusEnum]}
-                          </SelectItem>
-                        ))}
+                      {/* Status definido pelo sistema (ex.: Repriorizado) aparece só como valor atual */}
+                      {!MANUAL_STATUSES.includes(ticket.status) && (
+                        <SelectItem value={String(ticket.status)} disabled>
+                          {STATUS_LABELS[ticket.status]}
+                        </SelectItem>
+                      )}
+                      {MANUAL_STATUSES.map((s) => (
+                        <SelectItem key={s} value={String(s)}>
+                          {STATUS_LABELS[s]}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 ) : (
@@ -256,6 +231,11 @@ export default function TicketDetail() {
               {isStaff && isCreator && (
                 <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
                   Você criou este chamado e por isso não pode assumi-lo.
+                </p>
+              )}
+              {isStaff && !isCreator && !hasOtherAssignee && isPending && (
+                <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
+                  O chamado está sendo priorizado. Atualize a página em instantes para assumi-lo.
                 </p>
               )}
               {isStaff && !isCreator && hasOtherAssignee && (
@@ -282,7 +262,7 @@ export default function TicketDetail() {
                     Score de prioridade
                   </p>
                   <p className="mt-1 font-medium text-foreground">
-                    {ticket.priorityScore.toFixed(2)}
+                    {isPending ? "Aguardando priorização" : Number(ticket.priorityScore).toFixed(2)}
                   </p>
                 </div>
                 <div>
@@ -293,7 +273,7 @@ export default function TicketDetail() {
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     Atualizado em
                   </p>
-                  <p className="mt-1 text-foreground">{formatDateTime(ticket.updatedAt)}</p>
+                  <p className="mt-1 text-foreground">{formatDateTime(ticket.updatedAt ?? ticket.createdAt)}</p>
                 </div>
               </div>
             </Card>
@@ -307,14 +287,14 @@ export default function TicketDetail() {
                   </p>
                   <div className="mt-2 flex items-center gap-3">
                    <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                      {getInitials(ticket.userName ?? creator?.name ?? "")}
+                      {getInitials(ticket.userName ?? "")}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
-                        {ticket.userName ?? creator?.name ?? "—"}
+                        {ticket.userName ?? "—"}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {ticket.userEmail ?? creator?.email ?? "—"}
+                        {ticket.userEmail ?? "—"}
                       </p>
                     </div>
                   </div>
@@ -325,16 +305,14 @@ export default function TicketDetail() {
                   </p>
                   <div className="mt-2 flex items-center gap-3">
                    <div className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
-                      {ticket.userUpdatedName || assignee?.name
-                        ? getInitials(ticket.userUpdatedName ?? assignee?.name ?? "")
-                        : "—"}
+                      {ticket.userUpdatedName ? getInitials(ticket.userUpdatedName) : "—"}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
-                        {ticket.userUpdatedName ?? assignee?.name ?? "Sem analista responsável"}
+                        {ticket.userUpdatedName ?? "Sem analista responsável"}
                       </p>
                       <p className="truncate text-xs text-muted-foreground">
-                        {ticket.userUpdatedEmail ?? assignee?.email ?? "—"}
+                        {ticket.userUpdatedEmail ?? "—"}
                       </p>
                     </div>
                   </div>
@@ -351,15 +329,26 @@ export default function TicketDetail() {
                         className="flex items-start justify-between gap-4 border-b border-border/60 pb-3 last:border-0"
                       >
                         <div>
-                          <p className="text-sm font-medium text-foreground">{v.variableName}</p>
+                          <p className="text-sm font-medium text-foreground">
+                            {v.variableName}
+                            {v.variableDeleted && (
+                              <span className="ml-2 text-xs font-normal italic text-muted-foreground">
+                                (variável excluída)
+                              </span>
+                            )}
+                          </p>
                           <p className="text-xs text-muted-foreground">Valor: {v.value}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                            Peso
+                            Peso aplicado
                           </p>
                           <p className="text-sm font-medium text-foreground">
-                            {v.weightApplied.toFixed(2)}
+                            {Number(v.weightApplied).toFixed(2)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {v.value} × {Number(v.weightApplied).toFixed(2)} ={" "}
+                            {(v.value * Number(v.weightApplied)).toFixed(2)}
                           </p>
                         </div>
                       </div>
