@@ -1,51 +1,325 @@
 # PriorityTicket — Front-end
 
-Interface web do **PriorityTicket**, sistema de priorização de chamados de TI por soma ponderada (TCC Faeterj). Consome a API .NET do projeto `PriorityTicket`.
+> **Sistema de Priorização de Chamados de TI com Base em Critérios Inteligentes**
+> Trabalho de Conclusão de Curso — FAETERJ
 
-## Tecnologias
+Interface web do **PriorityTicket**: usuários abrem chamados avaliando critérios de 1 a 5, e analistas e administradores trabalham sobre um **ranking automático**, do chamado mais crítico para o mais simples, calculado pela [API .NET](https://github.com/FelipeSutter/PriorityTicket) por soma ponderada.
 
-- React 18 + TypeScript + Vite
-- Tailwind CSS + shadcn/ui (Radix UI)
-- React Router, lucide-react
-- Vitest + Testing Library
+![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
+![shadcn/ui](https://img.shields.io/badge/UI-shadcn%2Fui-black)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-black?logo=vercel)
 
-## Como executar
+|                         |                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Aplicação publicada** | <https://priority-ticket-front.vercel.app>                                                             |
+| **API**                 | <https://priorityticket-api.onrender.com> ([Swagger](https://priorityticket-api.onrender.com/swagger)) |
+| **Repositório da API**  | [PriorityTicket](https://github.com/FelipeSutter/PriorityTicket)                                       |
+
+> A API está no plano gratuito do Render e “dorme” após 15 minutos sem acessos: o primeiro login do dia pode levar cerca de 1 minuto.
+
+---
+
+## Sumário
+
+1. [Sobre o sistema](#1-sobre-o-sistema)
+2. [Perfis de acesso](#2-perfis-de-acesso)
+3. [Telas e funcionalidades](#3-telas-e-funcionalidades)
+4. [Tecnologias](#4-tecnologias)
+5. [Estrutura de pastas](#5-estrutura-de-pastas)
+6. [Rotas](#6-rotas)
+7. [Integração com a API](#7-integração-com-a-api)
+8. [Como executar](#8-como-executar)
+9. [Configuração](#9-configuração)
+10. [Testes](#10-testes)
+11. [Deploy](#11-deploy)
+
+---
+
+## 1. Sobre o sistema
+
+Em muitas equipes de suporte, os chamados são atendidos por ordem de chegada. O PriorityTicket muda isso:
+
+1. Ao abrir um chamado, o usuário dá uma **nota de 1 a 5** para cada critério de priorização (ex.: Impacto, Urgência, Criticidade, Solução alternativa).
+2. A API calcula o **score** (`Σ nota × peso`, de 0 a 5) e classifica o chamado em **Baixa, Média, Alta ou Crítica**.
+3. A listagem mostra os chamados em **ranking**: ativos primeiro, depois nível, score e o mais antigo.
+
+| Score       | Nível      |
+| ----------- | ---------- |
+| 4.5 a 5     | 🔴 Crítico |
+| 3.5 a < 4.5 | 🟠 Alto    |
+| 2 a < 3.5   | 🟡 Médio   |
+| 0 a < 2     | 🟢 Baixo   |
+
+## 2. Perfis de acesso
+
+| Funcionalidade                                    |        Usuário        |    Analista     |  Administrador  |
+| ------------------------------------------------- | :-------------------: | :-------------: | :-------------: |
+| Login, cadastro, perfil e troca de senha          |           ✔           |        ✔        |        ✔        |
+| Abrir chamado                                     |           ✔           |        ✔        |        ✔        |
+| Ver chamados                                      |    só os próprios     | todos (ranking) | todos (ranking) |
+| Comentar (editar/excluir os próprios comentários) | nos próprios chamados |        ✔        |        ✔        |
+| Alterar status e assumir chamado                  |           —           |        ✔        |        ✔        |
+| Repriorizar chamado                               |           —           |        ✔        |        ✔        |
+| Gerenciar variáveis de priorização                |           —           |        —        |        ✔        |
+| Gerenciar usuários                                |           —           |        —        |        ✔        |
+
+Regras importantes (aplicadas na tela **e** na API):
+
+- quem **criou** o chamado não pode assumi-lo;
+- um chamado **já atribuído** a outro analista não pode ser transferido;
+- chamados **finalizados** (Resolvido, Fechado, Cancelado) não podem ser repriorizados.
+
+## 3. Telas e funcionalidades
+
+> As capturas foram geradas com os dados de exemplo da API (`seed-chamados-exemplo.sql`).
+
+### 3.1 Login
+
+Tela inicial com o formulário de acesso à esquerda e a apresentação do sistema à direita. A sessão fica salva na aba do navegador até o token expirar.
+
+![Tela de login](docs/screenshots/01-login.png)
+
+### 3.2 Cadastro
+
+Cadastro com nome, e-mail, função (**Usuário** ou **Analista**) e senha forte (maiúscula, minúscula, número e caractere especial). Após cadastrar, o login é automático. Administradores só são criados por outro administrador.
+
+![Tela de cadastro](docs/screenshots/02-cadastro.png)
+
+### 3.3 Ranking de chamados (Analista / Administrador)
+
+Lista paginada no **ranking de prioridade**, com colunas de atualização, analista responsável, título (e quem abriu), status, nível e score. Chamados sem analista aparecem como “Sem analista”.
+
+![Ranking de chamados](docs/screenshots/03-ranking-chamados.png)
+
+### 3.4 Filtros e busca
+
+Filtros por **status** e **nível de prioridade** e busca por título ou descrição. Os filtros são aplicados **no servidor**, antes da paginação, e a busca espera o usuário parar de digitar para consultar.
+
+![Filtro por status](docs/screenshots/04-filtro-status.png)
+
+### 3.5 Detalhe do chamado
+
+Dados do chamado, nível e score, criador e analista responsável e a lista de **variáveis com o cálculo de cada uma** (`nota × peso aplicado`), cuja soma é o score. Abaixo, os comentários.
+
+![Detalhe do chamado](docs/screenshots/05-detalhe-chamado.png)
+
+### 3.6 Alterar status (assumir o chamado)
+
+O analista escolhe o novo status (Aberto, Em progresso, Resolvido, Fechado ou Cancelado) e passa a ser o **responsável** pelo chamado. A opção não aparece para o criador do chamado nem quando ele já é de outro analista.
+
+![Alteração de status](docs/screenshots/06-alterar-status.png)
+
+### 3.7 Repriorizar
+
+Quando o administrador muda os pesos das variáveis, os chamados existentes podem ser **repriorizados**. Antes de confirmar, o diálogo mostra uma **prévia** (score e nível atuais → novos) e quantas variáveis tiveram o peso alterado. Ao confirmar, aparece um aviso com o resultado, por exemplo “Score 4.80 (Crítico) → 4.30 (Alto)”.
+
+![Repriorização com prévia](docs/screenshots/07-repriorizar.png)
+
+### 3.8 Variáveis de priorização (Administrador)
+
+Cadastro dos critérios usados no cálculo, com nome, descrição e peso.
+
+![Listagem de variáveis](docs/screenshots/08-variaveis.png)
+
+Ao criar ou editar, a tela mostra o **peso disponível**, porque a soma dos pesos das variáveis ativas não pode passar de **1.00**. A exclusão é **lógica**: a variável some dos novos chamados, mas continua nos chamados antigos (marcada como “variável excluída”).
+
+![Edição de variável](docs/screenshots/09-editar-variavel.png)
+
+### 3.9 Usuários (Administrador)
+
+Listagem com busca por nome ou e-mail e exclusão de usuários (o administrador não pode excluir a si mesmo). Ao excluir um analista, os chamados que ele assumiu ficam **sem analista responsável**.
+
+![Gestão de usuários](docs/screenshots/10-usuarios.png)
+
+### 3.10 Perfil e troca de senha
+
+Pelo menu do usuário (canto inferior da barra lateral), qualquer perfil edita **nome e e-mail** e **troca a senha**. A função é exibida, mas só um administrador pode alterá-la.
+
+| Perfil                                    | Alterar senha                                           |
+| ----------------------------------------- | ------------------------------------------------------- |
+| ![Perfil](docs/screenshots/11-perfil.png) | ![Alterar senha](docs/screenshots/12-alterar-senha.png) |
+
+### 3.11 Meus chamados (Usuário)
+
+O usuário comum vê apenas os chamados que abriu, com os mesmos filtros e a mesma ordenação.
+
+![Meus chamados](docs/screenshots/13-meus-chamados.png)
+
+### 3.12 Abrir chamado
+
+Título, descrição e uma **nota de 1 (muito baixo) a 5 (muito alto)** para cada variável ativa; a descrição de cada variável orienta a escolha da nota. O chamado é criado como “Pendente priorização” e recebe o score em segundos.
+
+![Criação de chamado](docs/screenshots/14-novo-chamado.png)
+
+### 3.13 Detalhe na visão do usuário
+
+O criador acompanha o andamento: status, analista responsável, cálculo da prioridade e comentários. Ele pode comentar e editar ou excluir os próprios comentários, mas não altera o status.
+
+![Detalhe na visão do usuário](docs/screenshots/15-detalhe-usuario.png)
+
+## 4. Tecnologias
+
+| Tecnologia                            | Uso                                 |
+| ------------------------------------- | ----------------------------------- |
+| React 18 + TypeScript 5               | Interface e tipagem                 |
+| Vite 5 (SWC)                          | Servidor de desenvolvimento e build |
+| React Router 6                        | Rotas e rotas protegidas por perfil |
+| Tailwind CSS 3 + shadcn/ui (Radix UI) | Estilo e componentes acessíveis     |
+| lucide-react                          | Ícones                              |
+| Vitest + Testing Library              | Testes unitários                    |
+| Playwright                            | Geração das capturas de tela        |
+| Nginx / Vercel                        | Publicação                          |
+
+Paleta da marca: `#361eb1`, `#2f18b0`, `#1f1084`, `#100859`, `#00002d`.
+
+## 5. Estrutura de pastas
+
+```text
+PriorityTicket-Front/
+├── Dockerfile, nginx.conf        # imagem de produção (build estático servido pelo Nginx)
+├── vercel.json                   # configuração de deploy na Vercel (rotas da SPA)
+├── docs/screenshots/             # imagens deste README
+├── scripts/capture-screenshots.mjs  # gera as capturas com o Playwright
+├── public/favicon.svg
+└── src/
+    ├── App.tsx                   # rotas
+    ├── assets/                   # ilustração da tela de login
+    ├── contexts/AuthContext.tsx  # sessão (JWT), login/logout, perfil do usuário
+    ├── components/
+    │   ├── ProtectedRoute.tsx    # exige login e, opcionalmente, um perfil
+    │   ├── layout/               # layout com barra lateral e menu do usuário
+    │   ├── profile/              # diálogos de perfil e troca de senha
+    │   ├── tickets/              # comentários e rótulos de status/prioridade
+    │   ├── variables/            # diálogo de criação/edição de variável
+    │   └── ui/                   # componentes shadcn/ui
+    ├── lib/
+    │   ├── api/                  # cliente HTTP, services, modelos e modo mock
+    │   │   ├── http.ts           # fetch + token + tratamento de erros + paginação
+    │   │   ├── models.ts         # tipos, enums e rótulos (espelham a API)
+    │   │   ├── priority.ts       # cálculo do score/nível (igual ao da API)
+    │   │   ├── *.service.ts      # auth, user, ticket, variable, comment
+    │   │   └── mock/db.ts        # dados em memória para o modo mock
+    │   └── utils/                # iniciais do avatar, formatação de datas
+    ├── pages/                    # Login, Register, Tickets, CreateTicket, TicketDetail, AdminVariables, AdminUsers
+    └── test/                     # testes unitários
+```
+
+## 6. Rotas
+
+| Rota               | Tela                                                | Acesso                                  |
+| ------------------ | --------------------------------------------------- | --------------------------------------- |
+| `/`                | Login                                               | público                                 |
+| `/register`        | Cadastro                                            | público                                 |
+| `/chamados`        | Ranking (Analista/Admin) ou Meus chamados (Usuário) | autenticado                             |
+| `/chamados/novo`   | Abrir chamado                                       | autenticado                             |
+| `/chamados/:id`    | Detalhe do chamado                                  | autenticado (criador ou Analista/Admin) |
+| `/admin/variaveis` | Variáveis de priorização                            | Administrador                           |
+| `/admin/usuarios`  | Usuários                                            | Administrador                           |
+
+## 7. Integração com a API
+
+- **Cliente HTTP** (`src/lib/api/http.ts`): envia o token JWT em `Authorization: Bearer`, faz logout automático em respostas `401` e mostra ao usuário a mensagem de erro devolvida pela API (`{ "message": "..." }`).
+- **Services** (`src/lib/api/*.service.ts`), um por recurso:
+
+  | Service           | Endpoints usados                                                                                                                                   |
+  | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `authService`     | `POST /Authorization/login`                                                                                                                        |
+  | `userService`     | `POST /User/register`, `GET /User/{id}`, `GET /User/list`, `PUT /User/{id}`, `PUT /User/change-password`, `DELETE /User/{id}`                      |
+  | `ticketService`   | `POST /Ticket`, `GET /Ticket`, `GET /Ticket/user`, `GET /Ticket/{id}`, `PUT /Ticket/{id}`, `POST /Ticket/{id}/reprioritize`, `DELETE /Ticket/{id}` |
+  | `variableService` | `GET /Variable/list`, `GET /Variable/{id}`, `POST /Variable`, `PUT /Variable/{id}`, `DELETE /Variable/{id}`                                        |
+  | `commentService`  | `POST /Comment`, `GET /Comment/ticket/{ticketId}`, `PUT /Comment/{id}`, `DELETE /Comment/{id}`                                                     |
+
+- **Sessão**: o token, a expiração e os dados do usuário ficam no `sessionStorage`. A sessão sobrevive ao recarregar a página, termina ao fechar a aba e faz logout automático quando o token expira.
+- **Modo mock**: com `VITE_USE_MOCK="true"`, todos os services usam dados em memória (`mock/db.ts`), com as mesmas regras de cálculo, ordenação e permissão da API. Serve para ver as telas sem o back-end. No mock, `admin@admin.com` entra como Administrador, `analista@analista.com` como Analista e qualquer outro e-mail como Usuário, com qualquer senha.
+
+## 8. Como executar
+
+### Pré-requisitos
+
+- [Node.js 20+](https://nodejs.org/) e npm
+- A [API](https://github.com/FelipeSutter/PriorityTicket) rodando (ou o modo mock)
+
+### Passo a passo
 
 ```powershell
 npm install
+```
+
+```powershell
 npm run dev
 ```
 
-A aplicação sobe em `http://localhost:8080`.
+A aplicação abre em <http://localhost:8080>. Por padrão ela usa a API em `https://localhost:7263/api` (ajuste no `.env`).
 
-## Configuração (`.env`)
+Para ver as telas **sem a API**:
 
-| Variável | Padrão | Descrição |
-| -------- | ------ | --------- |
-| `VITE_API_BASE_URL` | `https://localhost:7263/api` | URL da API .NET |
-| `VITE_USE_MOCK` | `false` | `"true"` usa dados em memória, sem back-end |
-
-Use o `.env.example` como modelo.
-
-## Scripts
-
-| Comando | O que faz |
-| ------- | --------- |
-| `npm run dev` | Servidor de desenvolvimento |
-| `npm run build` | Build de produção em `dist/` |
-| `npm run preview` | Serve o build localmente |
-| `npm run test` | Testes unitários (Vitest) |
-| `npm run lint` | ESLint |
-
-## Estrutura
-
-```text
-src/
-├── pages/        # telas (login, cadastro, chamados, detalhe, administração)
-├── components/   # layout, chamados, variáveis, perfil e componentes de UI
-├── contexts/     # autenticação (sessão JWT)
-├── lib/api/      # services da API, modelos, cálculo de prioridade e dados mock
-└── test/         # testes unitários
+```powershell
+$env:VITE_USE_MOCK="true"; npm run dev
 ```
 
-Mais detalhes em `docs/specs/03-frontend.md` e `TCC-Faeterj.md`, na raiz do projeto.
+### Usuários de exemplo (com a carga de exemplo da API)
+
+| Perfil        | E-mail                            | Senha       |
+| ------------- | --------------------------------- | ----------- |
+| Administrador | `admin@priorityticket.com`        | `Admin@123` |
+| Analista      | `bruno.lima@priorityticket.com`   | `Teste@123` |
+| Usuário       | `carla.mendes@priorityticket.com` | `Teste@123` |
+
+### Scripts
+
+| Comando               | O que faz                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| `npm run dev`         | Servidor de desenvolvimento (porta 8080)                                             |
+| `npm run build`       | Build de produção em `dist/`                                                         |
+| `npm run preview`     | Serve o build localmente                                                             |
+| `npm run test`        | Testes unitários (Vitest)                                                            |
+| `npm run lint`        | ESLint                                                                               |
+| `npm run screenshots` | Regera as capturas do README (veja o cabeçalho de `scripts/capture-screenshots.mjs`) |
+
+## 9. Configuração
+
+Arquivo `.env` (modelo em `.env.example`):
+
+| Variável            | Padrão                       | Descrição                                   |
+| ------------------- | ---------------------------- | ------------------------------------------- |
+| `VITE_API_BASE_URL` | `https://localhost:7263/api` | URL da API                                  |
+| `VITE_USE_MOCK`     | `false`                      | `"true"` usa dados em memória, sem back-end |
+
+> As variáveis `VITE_*` são embutidas no build: ao mudar a URL da API, gere o build de novo.
+
+## 10. Testes
+
+```powershell
+npm run test
+```
+
+Os testes unitários (`src/test/`) garantem que o front calcula e ordena **exatamente como a API**:
+
+- fórmula do score com os pesos do modelo (ex.: 5, 4, 3, 1 → 3.70);
+- faixas de nível, inclusive as fronteiras 2.00, 3.50 e 4.50;
+- paginação de listas devolvidas sem paginação pelo servidor;
+- ordenação do ranking (ativos → nível → score → mais antigo).
+
+## 11. Deploy
+
+### Vercel (produção)
+
+1. Importe o repositório na Vercel (o framework Vite é detectado).
+2. Em **Environment Variables**, defina `VITE_API_BASE_URL` (ex.: `https://priorityticket-api.onrender.com/api`) e `VITE_USE_MOCK=false`.
+3. Cada `git push` na `main` gera um novo deploy. O `vercel.json` redireciona todas as rotas da SPA para o `index.html`.
+4. Na API, a URL do front precisa estar em `Cors__AllowedOrigins__0`.
+
+### Docker / Nginx
+
+```powershell
+docker build --build-arg VITE_API_BASE_URL=http://localhost:5000/api -t priorityticket-front .
+```
+
+```powershell
+docker run -p 8080:80 priorityticket-front
+```
+
+O `nginx.conf` serve o build com fallback da SPA, gzip e cache longo para os arquivos com hash.

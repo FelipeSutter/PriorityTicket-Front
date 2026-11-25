@@ -146,7 +146,7 @@ export default function AdminVariables() {
                 key={v.id}
                 className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[160px_1fr_2fr_100px_60px] lg:items-center lg:gap-4"
               >
-                <div className="text-sm text-muted-foreground">{formatDateTime(v.updatedAt)}</div>
+                <div className="text-sm text-muted-foreground">{formatDateTime(v.updatedAt || v.createdAt)}</div>
                 <div className="text-sm font-medium text-foreground">{v.name}</div>
                 <div className="col-span-2 text-sm text-muted-foreground lg:col-span-1">
                   {v.description}

@@ -165,7 +165,7 @@ export default function AdminUsers() {
                   key={u.id}
                   className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[160px_1fr_1.4fr_180px_60px] lg:items-center lg:gap-4"
                 >
-                  <div className="text-sm text-muted-foreground">{formatDateTime(u.updatedAt)}</div>
+                  <div className="text-sm text-muted-foreground">{formatDateTime(u.updatedAt || u.createdAt)}</div>
                   <div className="text-sm font-medium text-foreground">{u.name}</div>
                   <div className="text-sm text-muted-foreground">{u.email}</div>
                   <div className="text-sm text-foreground">{ROLE_LABELS[u.role]}</div>
