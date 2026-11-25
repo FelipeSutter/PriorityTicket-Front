@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Eye, EyeOff, UserPlus, Loader2 } from "lucide-react";
-import supportIllustration from "@/assets/support-illustration.jpg";
+import supportIllustration from "@/assets/support-illustration.png";
 import { userService } from "@/lib/api/user.service";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
