@@ -3,7 +3,7 @@ import type { PagedResult } from "./models";
 
 /**
  * Token JWT usado nas requisições. Definido pelo AuthProvider via setAuthToken().
- * O AuthProvider guarda a sessão em sessionStorage (some ao fechar a aba) e
+ * O AuthProvider guarda a sessão em localStorage (compartilhada entre as abas) e
  * descarta o token quando ele expira.
  */
 let authToken: string | null = null;

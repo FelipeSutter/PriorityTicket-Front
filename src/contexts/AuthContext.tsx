@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { setAuthToken, setOnUnauthorized } from "@/lib/api/http";
 import { authService } from "@/lib/api/auth.service";
 import { normalizeRole, RoleEnum, type LoginRequest, type LoginResponse } from "@/lib/api/models";
@@ -32,49 +33,59 @@ interface AuthContextValue {
 }
 
 /**
- * A sessão fica em sessionStorage: sobrevive ao recarregar a página,
- * mas é descartada ao fechar a aba ou quando o token expira.
+ * A sessão fica em localStorage: vale para todas as abas do navegador, sobrevive ao recarregar
+ * a página e ao fechar o navegador, e é descartada no logout ou quando o token expira.
+ * Login/logout em uma aba é replicado nas outras pelo evento "storage".
  */
 const SESSION_KEY = "priorityticket.session";
 
 function readSession(): StoredSession | null {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(SESSION_KEY);
     if (!raw) return null;
     const session = JSON.parse(raw) as StoredSession;
     if (!session.token || new Date(session.expiresAt).getTime() <= Date.now()) {
-      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
       return null;
     }
     return session;
   } catch {
-    sessionStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_KEY);
     return null;
   }
 }
 
 function writeSession(session: StoredSession | null) {
-  if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  else sessionStorage.removeItem(SESSION_KEY);
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+/** No mock, o "usuário logado" vive em memória: restaura após recarregar a página ou trocar de aba */
+function restoreMockUser(session: StoredSession | null) {
+  if (!USE_MOCK || !session) return;
+  if (!mockState.users.some((u) => u.id === session.user.id)) {
+    mockState.users.push({ ...session.user, createdAt: session.expiresAt, updatedAt: session.expiresAt });
+  }
+  mockState.currentUserId = session.user.id;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(() => {
+    // Versões anteriores guardavam a sessão por aba (sessionStorage): descarta o resto dela
+    sessionStorage.removeItem(SESSION_KEY);
     const restored = readSession();
     setAuthToken(restored?.token ?? null);
-    if (USE_MOCK && restored) {
-      // No mock, o "usuário logado" vive em memória: restaura após recarregar a página
-      if (!mockState.users.some((u) => u.id === restored.user.id)) {
-        mockState.users.push({ ...restored.user, createdAt: restored.expiresAt, updatedAt: restored.expiresAt });
-      }
-      mockState.currentUserId = restored.user.id;
-    }
+    restoreMockUser(restored);
     return restored;
   });
   const [isLoading, setIsLoading] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  // Sessão atual para o listener de outras abas (evita depender do estado dentro do evento)
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const applySession = useCallback(
     (next: StoredSession | null) => {
@@ -88,6 +99,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(() => applySession(null), [applySession]);
+
+  // Outra aba fez login, logout ou editou o perfil: esta aba acompanha
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== SESSION_KEY && e.key !== null) return;
+      const next = readSession();
+      const current = sessionRef.current;
+      const sameUser = !!current && !!next && current.user.id === next.user.id;
+      setAuthToken(next?.token ?? null);
+      restoreMockUser(next);
+      if (!sameUser) {
+        // Saiu ou entrou outra pessoa: nada do usuário anterior pode continuar na tela
+        queryClient.clear();
+        if (next) navigate("/chamados", { replace: true });
+      }
+      setSession(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [queryClient, navigate]);
 
   useEffect(() => {
     setOnUnauthorized(logout);

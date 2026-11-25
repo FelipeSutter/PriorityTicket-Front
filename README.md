@@ -100,7 +100,7 @@ Regras importantes (aplicadas na tela **e** na API):
 
 ### 3.1 Login
 
-Tela inicial com o formulário de acesso à esquerda e a apresentação do sistema à direita. A sessão fica salva na aba do navegador até o token expirar.
+Tela inicial com o formulário de acesso à esquerda e a apresentação do sistema à direita. A sessão fica salva no navegador (vale para todas as abas) até o usuário sair ou o token expirar. Depois de entrar, o usuário vai sempre para a tela de chamados (Meus chamados ou o ranking, conforme o perfil), nunca para a última página visitada por quem usou o navegador antes. Um link direto para um chamado abre normalmente, em qualquer aba, quando o usuário já está logado.
 
 ![Tela de login](docs/screenshots/01-login.png)
 
@@ -257,7 +257,7 @@ PriorityTicket-Front/
   | `commentService`  | `POST /Comment`, `GET /Comment/ticket/{ticketId}`, `PUT /Comment/{id}`, `DELETE /Comment/{id}`                                                     |
 
 - **Cache (React Query)** (`src/lib/api/queries.ts`): as telas carregam os dados com `useQuery`. Ao voltar para uma tela já visitada (ex.: do detalhe para o ranking), os dados aparecem na hora, sem nova requisição, e só são atualizados em segundo plano depois de 30 s. Cada alteração (mudar status, repriorizar, abrir chamado, comentar, editar variável, excluir usuário, editar o perfil) invalida os dados afetados, então nada fica desatualizado. Chamados aguardando priorização são reconsultados sozinhos até a API terminar o cálculo, e o cache inteiro é descartado no login e no logout. A API tem o próprio cache (Redis); este evita até a requisição.
-- **Sessão**: o token, a expiração e os dados do usuário ficam no `sessionStorage`. A sessão sobrevive ao recarregar a página, termina ao fechar a aba e faz logout automático quando o token expira.
+- **Sessão**: o token, a expiração e os dados do usuário ficam no `localStorage`, compartilhados por todas as abas do navegador. A sessão sobrevive ao recarregar a página e ao fechar o navegador, e termina no logout ou quando o token expira. Sair (ou entrar com outro usuário) em uma aba vale para todas as outras.
 - **Modo mock**: com `VITE_USE_MOCK="true"`, todos os services usam dados em memória (`mock/db.ts`), com as mesmas regras de cálculo, ordenação e permissão da API. Serve para ver as telas sem o back-end. No mock, `admin@admin.com` entra como Administrador, `analista@analista.com` como Analista e qualquer outro e-mail como Usuário, com qualquer senha.
 
 ## 8. Como executar

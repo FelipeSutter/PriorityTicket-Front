@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,17 +15,16 @@ const Login = () => {
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const { toast } = useToast();
-  const from =
-    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/chamados";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       await login({ email, password });
-      navigate(from, { replace: true });
+      // Todo login começa na tela inicial (Meus chamados / ranking). Não volta para a última página
+      // visitada: ela pode ser de outro usuário que usou o mesmo navegador.
+      navigate("/chamados", { replace: true });
     } catch (err) {
       toast({
         title: "Não foi possível entrar",
