@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { variableService } from "@/lib/api/variable.service";
 import { RoleEnum, type Variable } from "@/lib/api/models";
 import { formatDateTime } from "@/lib/utils/avatar";
-import { ApiError } from "@/lib/api/http";
+import { invalidateTickets, queryKeys } from "@/lib/api/queries";
 import { VariableFormDialog } from "@/components/variables/VariableFormDialog";
 
 const PAGE_SIZE = 10;
@@ -18,49 +19,33 @@ const PAGE_SIZE = 10;
 export default function AdminVariables() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [variables, setVariables] = useState<Variable[]>([]);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [hasPreviousPage, setHasPreviousPage] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Variable | null>(null);
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: queryKeys.variablesPage(page, PAGE_SIZE),
+    queryFn: () => variableService.listPaged({ page, pageSize: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
+  const variables = useMemo(() => query.data?.data ?? [], [query.data]);
+  const total = query.data?.totalItems ?? 0;
+  const totalPages = query.data?.totalPages ?? 1;
+  const hasNextPage = !!query.data?.hasNextPage;
+  const hasPreviousPage = !!query.data?.hasPreviousPage;
+  const loading = query.isPending;
+  const error = query.error?.message ?? null;
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    variableService
-      .listPaged({ page, pageSize: PAGE_SIZE })
-      .then((data) => {
-        if (cancelled) return;
-        setVariables(data?.data ?? []);
-        setTotal(data?.totalItems ?? 0);
-        setTotalPages(data?.totalPages ?? 1);
-        setHasNextPage(!!data?.hasNextPage);
-        setHasPreviousPage(!!data?.hasPreviousPage);
-      })
-      .catch((err: ApiError) => {
-        if (cancelled) return;
-        setError(err.message);
-        toast({
-          title: "Não foi possível carregar as variáveis",
-          description: err.message,
-          variant: "destructive",
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [page, reloadKey, toast]);
+    if (!query.error) return;
+    toast({
+      title: "Não foi possível carregar as variáveis",
+      description: query.error.message,
+      variant: "destructive",
+    });
+  }, [query.error, toast]);
 
   useEffect(() => {
     setPage(1);
@@ -81,7 +66,9 @@ export default function AdminVariables() {
   const rangeEnd = Math.min(page * PAGE_SIZE, total);
 
   function handleSaved() {
-    setReloadKey((k) => k + 1);
+    // Variáveis mudaram: listagem, criação de chamado e detalhe dos chamados (nome / "variável excluída")
+    void queryClient.invalidateQueries({ queryKey: queryKeys.variables });
+    void invalidateTickets(queryClient);
   }
 
   return (
@@ -180,7 +167,7 @@ export default function AdminVariables() {
               variant="outline"
               size="sm"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={!hasPreviousPage || loading}
+              disabled={!hasPreviousPage || query.isFetching}
               aria-label="Página anterior"
             >
               <ChevronLeft className="size-4" />
@@ -194,7 +181,7 @@ export default function AdminVariables() {
               variant="outline"
               size="sm"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={!hasNextPage || loading}
+              disabled={!hasNextPage || query.isFetching}
               aria-label="Próxima página"
             >
               Próxima

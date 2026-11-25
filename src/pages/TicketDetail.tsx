@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -45,7 +46,7 @@ import { TicketPriorityLabel } from "@/components/tickets/TicketPriorityLabel";
 import { CommentItem } from "@/components/tickets/CommentItem";
 import { TicketHistory } from "@/components/tickets/TicketHistory";
 import { formatDateTime, getInitials } from "@/lib/utils/avatar";
-import { ApiError } from "@/lib/api/http";
+import { invalidateTickets, queryKeys } from "@/lib/api/queries";
 
 export default function TicketDetail() {
   const { id } = useParams<{ id: string }>();
@@ -53,16 +54,10 @@ export default function TicketDetail() {
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const [ticket, setTicket] = useState<Ticket | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [updatingStatus, setUpdatingStatus] = useState(false);
   // Fechar/cancelar é definitivo: pede confirmação antes
   const [confirmFinalStatus, setConfirmFinalStatus] = useState<StatusEnum | null>(null);
-  // Recarrega o histórico de status a cada alteração do chamado
-  const [historyKey, setHistoryKey] = useState(0);
-
-  const [comments, setComments] = useState<Comment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [postingComment, setPostingComment] = useState(false);
 
@@ -76,33 +71,41 @@ export default function TicketDetail() {
     changedWeights: number;
   } | null>(null);
 
+  const ticketQuery = useQuery({
+    queryKey: queryKeys.ticket(id ?? ""),
+    queryFn: () => ticketService.get(id!),
+    enabled: !!id,
+    // Recém-criado: a API prioriza em segundo plano; a tela se atualiza sozinha até terminar
+    refetchInterval: (q) => (q.state.data?.status === StatusEnum.PENDENTE_PRIORIZACAO ? 2_000 : false),
+  });
+  const commentsQuery = useQuery({
+    queryKey: queryKeys.comments(id ?? ""),
+    queryFn: () => commentService.listByTicket(id!).catch(() => [] as Comment[]),
+    enabled: !!id,
+  });
+
+  const ticket = ticketQuery.data ?? null;
+  const comments = commentsQuery.data ?? [];
+  const loading = ticketQuery.isPending;
+  const error = ticketQuery.error?.message ?? null;
+
   useEffect(() => {
-    if (!id) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    Promise.all([ticketService.get(id), commentService.listByTicket(id).catch(() => [])])
-      .then(([t, c]) => {
-        if (cancelled) return;
-        setTicket(t);
-        setComments(c ?? []);
-      })
-      .catch((err: ApiError) => {
-        if (cancelled) return;
-        setError(err.message);
-        toast({
-          title: "Não foi possível carregar o chamado",
-          description: err.message,
-          variant: "destructive",
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, toast]);
+    if (!ticketQuery.error) return;
+    toast({
+      title: "Não foi possível carregar o chamado",
+      description: ticketQuery.error.message,
+      variant: "destructive",
+    });
+  }, [ticketQuery.error, toast]);
+
+  /** Mostra o chamado devolvido pela API e invalida listagens/histórico (front) */
+  const applyUpdatedTicket = (updated: Ticket) => {
+    queryClient.setQueryData(queryKeys.ticket(updated.id), updated);
+    void invalidateTickets(queryClient);
+  };
+
+  const setComments = (update: (prev: Comment[]) => Comment[]) =>
+    queryClient.setQueryData<Comment[]>(queryKeys.comments(id ?? ""), (prev) => update(prev ?? []));
 
   const handlePostComment = async () => {
     if (!id || !commentDraft.trim()) return;
@@ -176,7 +179,12 @@ export default function TicketDetail() {
     setRepriPreview(null);
     setRepriLoading(true);
     try {
-      const active = await variableService.list();
+      // Sempre os pesos atuais (staleTime 0), mas reaproveita o cache se outra tela acabou de buscar
+      const active = await queryClient.fetchQuery({
+        queryKey: queryKeys.activeVariables,
+        queryFn: () => variableService.list(),
+        staleTime: 0,
+      });
       const weightById = new Map(active.map((v) => [v.id, v.weight]));
       const items = (ticket.variables ?? []).map((v) => ({
         value: v.value,
@@ -201,8 +209,7 @@ export default function TicketDetail() {
     setRepriSaving(true);
     try {
       const updated = await ticketService.reprioritize(ticket.id);
-      setTicket(updated);
-      setHistoryKey((k) => k + 1);
+      applyUpdatedTicket(updated);
       setRepriOpen(false);
       toast({
         title: "Chamado repriorizado",
@@ -237,8 +244,7 @@ export default function TicketDetail() {
     setUpdatingStatus(true);
     try {
       const updated = await ticketService.changeStatus(ticket.id, status, user.id);
-      setTicket(updated);
-      setHistoryKey((k) => k + 1);
+      applyUpdatedTicket(updated);
       setConfirmFinalStatus(null);
       toast({
         title: "Status atualizado",
@@ -344,7 +350,7 @@ export default function TicketDetail() {
               )}
               {isStaff && !isCreator && !hasOtherAssignee && isPending && (
                 <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
-                  O chamado está sendo priorizado. Atualize a página em instantes para assumi-lo.
+                  O chamado está sendo priorizado. Esta tela se atualiza sozinha em instantes.
                 </p>
               )}
               {isStaff && !isCreator && hasOtherAssignee && !isFinal && (
@@ -571,7 +577,7 @@ export default function TicketDetail() {
             </AlertDialogContent>
           </AlertDialog>
 
-          <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
+          <TicketHistory ticketId={ticket.id} />
 
           {/* Comentários */}
           <Card className="mt-6 p-6">

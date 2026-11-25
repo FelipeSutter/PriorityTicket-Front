@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,8 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { variableService } from "@/lib/api/variable.service";
 import { ticketService } from "@/lib/api/ticket.service";
-import type { Variable } from "@/lib/api/models";
-import { ApiError } from "@/lib/api/http";
+import { invalidateTickets, queryKeys } from "@/lib/api/queries";
 
 const VALUE_OPTIONS = [
   { value: 5, label: "5 - Muito alto" },
@@ -34,35 +34,19 @@ export default function CreateTicket() {
   const { toast } = useToast();
   const { user } = useAuth();
 
-  const [variables, setVariables] = useState<Variable[]>([]);
-  const [loadingVars, setLoadingVars] = useState(true);
-  const [varsError, setVarsError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const variablesQuery = useQuery({
+    queryKey: queryKeys.activeVariables,
+    queryFn: () => variableService.list(),
+  });
+  const variables = useMemo(() => variablesQuery.data ?? [], [variablesQuery.data]);
+  const loadingVars = variablesQuery.isPending;
+  const varsError = variablesQuery.error?.message ?? null;
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [values, setValues] = useState<Record<string, number | undefined>>({});
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoadingVars(true);
-    variableService
-      .list()
-      .then((data) => {
-        if (cancelled) return;
-        setVariables(data ?? []);
-      })
-      .catch((err: ApiError) => {
-        if (cancelled) return;
-        setVarsError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingVars(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const canSubmit = useMemo(() => {
     if (!name.trim() || !description.trim()) return false;
@@ -92,6 +76,7 @@ export default function CreateTicket() {
           value: values[v.id] as number,
         })),
       });
+      void invalidateTickets(queryClient);
       toast({
         title: "Chamado criado",
         description: "Seu chamado foi registrado e priorizado.",

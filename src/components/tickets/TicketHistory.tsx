@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ticketService } from "@/lib/api/ticket.service";
-import type { TicketStatusLog } from "@/lib/api/models";
+import { queryKeys } from "@/lib/api/queries";
 import { formatDateTime } from "@/lib/utils/avatar";
 import { TicketStatusLabel } from "./TicketStatusLabel";
 
 interface Props {
   ticketId: string;
-  /** Muda sempre que o chamado é alterado, para recarregar o histórico */
-  refreshKey?: unknown;
 }
 
 /** Duração legível entre duas datas (ex.: "2 d 3 h", "45 min") */
@@ -29,24 +27,15 @@ function formatDuration(start: string, end: string | null): string {
  * Histórico de status do chamado (tb_logs): cada mudança, quem a fez e quanto tempo o
  * chamado ficou naquele status. Mudanças sem usuário foram feitas pelo sistema.
  */
-export function TicketHistory({ ticketId, refreshKey }: Props) {
-  const [items, setItems] = useState<TicketStatusLog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    ticketService
-      .history(ticketId)
-      .then((data) => !cancelled && setItems(data ?? []))
-      .catch((err: Error) => !cancelled && setError(err.message))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [ticketId, refreshKey]);
+export function TicketHistory({ ticketId }: Props) {
+  // Recarregado automaticamente quando o chamado muda (invalidação da chave "tickets")
+  const query = useQuery({
+    queryKey: queryKeys.ticketHistory(ticketId),
+    queryFn: () => ticketService.history(ticketId),
+  });
+  const items = query.data ?? [];
+  const loading = query.isPending;
+  const error = query.error?.message ?? null;
 
   return (
     <Card className="mt-6 p-6">

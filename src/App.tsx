@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,8 +15,9 @@ import CreateTicket from "./pages/CreateTicket.tsx";
 import AdminVariables from "./pages/AdminVariables.tsx";
 import AdminUsers from "./pages/AdminUsers.tsx";
 import { RoleEnum } from "@/lib/api/models";
+import { createQueryClient } from "@/lib/api/queries";
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

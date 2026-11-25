@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,29 +21,23 @@ import {
   RoleEnum,
   STATUS_LABELS,
   StatusEnum,
-  type Ticket,
   type TicketListFilters,
 } from "@/lib/api/models";
 import { API_BASE_URL } from "@/lib/api/config";
+import { queryKeys } from "@/lib/api/queries";
 import { TicketStatusLabel } from "@/components/tickets/TicketStatusLabel";
 import { TicketPriorityLabel } from "@/components/tickets/TicketPriorityLabel";
 import { formatDateTime } from "@/lib/utils/avatar";
-import { ApiError } from "@/lib/api/http";
 
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 400;
+/** Enquanto houver chamado aguardando priorização na página, atualiza a lista sozinha */
+const PENDING_REFETCH_MS = 3_000;
 
 export default function Tickets() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [hasPreviousPage, setHasPreviousPage] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -61,46 +56,40 @@ export default function Tickets() {
     setPage(1);
   }, [debouncedSearch, statusFilter, priorityFilter]);
 
+  // Os filtros são aplicados no back-end, antes da paginação, e a ordem já vem
+  // no ranking de prioridade (ativos primeiro, depois nível, score e data).
+  const filters: TicketListFilters = {
+    status: statusFilter === "all" ? undefined : (Number(statusFilter) as StatusEnum),
+    priorityLevel: priorityFilter === "all" ? undefined : (Number(priorityFilter) as PriorityLevelEnum),
+    search: debouncedSearch || undefined,
+  };
+  const params = { page, pageSize: PAGE_SIZE, ...filters };
+
+  const query = useQuery({
+    queryKey: queryKeys.ticketList(isStaff ? "all" : "mine", params),
+    queryFn: () => (isStaff ? ticketService.listAll(params) : ticketService.listMine(params)),
+    // Troca de página/filtro mantém a lista anterior na tela até a nova chegar
+    placeholderData: keepPreviousData,
+    refetchInterval: (q) =>
+      q.state.data?.data.some((t) => t.status === StatusEnum.PENDENTE_PRIORIZACAO) ? PENDING_REFETCH_MS : false,
+  });
+
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
+    if (!query.error) return;
+    toast({
+      title: "Não foi possível carregar os chamados",
+      description: query.error.message,
+      variant: "destructive",
+    });
+  }, [query.error, toast]);
 
-    // Os filtros são aplicados no back-end, antes da paginação, e a ordem já vem
-    // no ranking de prioridade (ativos primeiro, depois nível, score e data).
-    const filters: TicketListFilters = {
-      status: statusFilter === "all" ? undefined : (Number(statusFilter) as StatusEnum),
-      priorityLevel: priorityFilter === "all" ? undefined : (Number(priorityFilter) as PriorityLevelEnum),
-      search: debouncedSearch || undefined,
-    };
-    const params = { page, pageSize: PAGE_SIZE, ...filters };
-    const loader = isStaff ? ticketService.listAll(params) : ticketService.listMine(params);
-
-    loader
-      .then((data) => {
-        if (cancelled) return;
-        setTickets(data?.data ?? []);
-        setTotal(data?.totalItems ?? 0);
-        setTotalPages(data?.totalPages || 1);
-        setHasNextPage(!!data?.hasNextPage);
-        setHasPreviousPage(!!data?.hasPreviousPage);
-      })
-      .catch((err: ApiError) => {
-        if (cancelled) return;
-        setError(err.message);
-        toast({
-          title: "Não foi possível carregar os chamados",
-          description: err.message,
-          variant: "destructive",
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isStaff, toast, page, debouncedSearch, statusFilter, priorityFilter]);
+  const loading = query.isPending;
+  const error = query.error?.message ?? null;
+  const tickets = query.data?.data ?? [];
+  const total = query.data?.totalItems ?? 0;
+  const totalPages = query.data?.totalPages || 1;
+  const hasNextPage = !!query.data?.hasNextPage;
+  const hasPreviousPage = !!query.data?.hasPreviousPage;
 
   const rangeStart = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * PAGE_SIZE, total);
@@ -261,7 +250,7 @@ export default function Tickets() {
               variant="outline"
               size="sm"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={!hasPreviousPage || loading}
+              disabled={!hasPreviousPage || query.isFetching}
               aria-label="Página anterior"
             >
               <ChevronLeft className="size-4" />
@@ -275,7 +264,7 @@ export default function Tickets() {
               variant="outline"
               size="sm"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={!hasNextPage || loading}
+              disabled={!hasNextPage || query.isFetching}
               aria-label="Próxima página"
             >
               Próxima

@@ -10,6 +10,7 @@ Interface web do **PriorityTicket**: usuários abrem chamados avaliando critéri
 ![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
 ![shadcn/ui](https://img.shields.io/badge/UI-shadcn%2Fui-black)
+![TanStack Query](https://img.shields.io/badge/TanStack_Query-5-FF4154?logo=reactquery&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-black?logo=vercel)
 
 |                         |                                                                                                        |
@@ -188,6 +189,7 @@ O criador acompanha o andamento: status, analista responsável, cálculo da prio
 | React 18 + TypeScript 5               | Interface e tipagem                 |
 | Vite 5 (SWC)                          | Servidor de desenvolvimento e build |
 | React Router 6                        | Rotas e rotas protegidas por perfil |
+| TanStack Query (React Query) 5        | Cache e sincronização dos dados da API |
 | Tailwind CSS 3 + shadcn/ui (Radix UI) | Estilo e componentes acessíveis     |
 | lucide-react                          | Ícones                              |
 | Vitest + Testing Library              | Testes unitários                    |
@@ -213,7 +215,7 @@ PriorityTicket-Front/
     │   ├── ProtectedRoute.tsx    # exige login e, opcionalmente, um perfil
     │   ├── layout/               # layout com barra lateral e menu do usuário
     │   ├── profile/              # diálogos de perfil e troca de senha
-    │   ├── tickets/              # comentários e rótulos de status/prioridade
+    │   ├── tickets/              # comentários, histórico e rótulos de status/prioridade
     │   ├── variables/            # diálogo de criação/edição de variável
     │   └── ui/                   # componentes shadcn/ui
     ├── lib/
@@ -221,6 +223,7 @@ PriorityTicket-Front/
     │   │   ├── http.ts           # fetch + token + tratamento de erros + paginação
     │   │   ├── models.ts         # tipos, enums e rótulos (espelham a API)
     │   │   ├── priority.ts       # cálculo do score/nível (igual ao da API)
+    │   │   ├── queries.ts        # React Query: cliente, chaves de cache e invalidação
     │   │   ├── *.service.ts      # auth, user, ticket, variable, comment
     │   │   └── mock/db.ts        # dados em memória para o modo mock
     │   └── utils/                # iniciais do avatar, formatação de datas
@@ -253,6 +256,7 @@ PriorityTicket-Front/
   | `variableService` | `GET /Variable/list`, `GET /Variable/{id}`, `POST /Variable`, `PUT /Variable/{id}`, `DELETE /Variable/{id}`                                        |
   | `commentService`  | `POST /Comment`, `GET /Comment/ticket/{ticketId}`, `PUT /Comment/{id}`, `DELETE /Comment/{id}`                                                     |
 
+- **Cache (React Query)** (`src/lib/api/queries.ts`): as telas carregam os dados com `useQuery`. Ao voltar para uma tela já visitada (ex.: do detalhe para o ranking), os dados aparecem na hora, sem nova requisição, e só são atualizados em segundo plano depois de 30 s. Cada alteração (mudar status, repriorizar, abrir chamado, comentar, editar variável, excluir usuário, editar o perfil) invalida os dados afetados, então nada fica desatualizado. Chamados aguardando priorização são reconsultados sozinhos até a API terminar o cálculo, e o cache inteiro é descartado no login e no logout. A API tem o próprio cache (Redis); este evita até a requisição.
 - **Sessão**: o token, a expiração e os dados do usuário ficam no `sessionStorage`. A sessão sobrevive ao recarregar a página, termina ao fechar a aba e faz logout automático quando o token expira.
 - **Modo mock**: com `VITE_USE_MOCK="true"`, todos os services usam dados em memória (`mock/db.ts`), com as mesmas regras de cálculo, ordenação e permissão da API. Serve para ver as telas sem o back-end. No mock, `admin@admin.com` entra como Administrador, `analista@analista.com` como Analista e qualquer outro e-mail como Usuário, com qualquer senha.
 

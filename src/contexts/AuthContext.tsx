@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { setAuthToken, setOnUnauthorized } from "@/lib/api/http";
 import { authService } from "@/lib/api/auth.service";
 import { normalizeRole, RoleEnum, type LoginRequest, type LoginResponse } from "@/lib/api/models";
@@ -73,12 +74,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return restored;
   });
   const [isLoading, setIsLoading] = useState(false);
+  const queryClient = useQueryClient();
 
-  const applySession = useCallback((next: StoredSession | null) => {
-    setAuthToken(next?.token ?? null);
-    writeSession(next);
-    setSession(next);
-  }, []);
+  const applySession = useCallback(
+    (next: StoredSession | null) => {
+      setAuthToken(next?.token ?? null);
+      writeSession(next);
+      // Login/logout: descarta o cache do front, para um usuário nunca ver dados carregados por outro
+      queryClient.clear();
+      setSession(next);
+    },
+    [queryClient],
+  );
 
   const logout = useCallback(() => applySession(null), [applySession]);
 
