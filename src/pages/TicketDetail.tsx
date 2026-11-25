@@ -29,6 +29,7 @@ import { commentService } from "@/lib/api/comment.service";
 import { variableService } from "@/lib/api/variable.service";
 import { calculateScore, priorityFromScore } from "@/lib/api/priority";
 import {
+  FINAL_STATUSES,
   FINISHED_STATUSES,
   MANUAL_STATUSES,
   PRIORITY_LABELS,
@@ -42,6 +43,7 @@ import {
 import { TicketStatusLabel } from "@/components/tickets/TicketStatusLabel";
 import { TicketPriorityLabel } from "@/components/tickets/TicketPriorityLabel";
 import { CommentItem } from "@/components/tickets/CommentItem";
+import { TicketHistory } from "@/components/tickets/TicketHistory";
 import { formatDateTime, getInitials } from "@/lib/utils/avatar";
 import { ApiError } from "@/lib/api/http";
 
@@ -55,6 +57,10 @@ export default function TicketDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  // Fechar/cancelar é definitivo: pede confirmação antes
+  const [confirmFinalStatus, setConfirmFinalStatus] = useState<StatusEnum | null>(null);
+  // Recarrega o histórico de status a cada alteração do chamado
+  const [historyKey, setHistoryKey] = useState(0);
 
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
@@ -156,9 +162,10 @@ export default function TicketDetail() {
   const hasOtherAssignee =
     !!user && !!ticket && !!ticket.userUpdatedId && ticket.userUpdatedId !== user.id;
   const isPending = !!ticket && ticket.status === StatusEnum.PENDENTE_PRIORIZACAO;
-  // Pode alterar status: staff, não é o criador, (não tem analista OU é o analista responsável)
-  // e o chamado já foi priorizado. A API valida as mesmas regras.
-  const canChangeStatus = isStaff && !!ticket && !isCreator && !hasOtherAssignee && !isPending;
+  const isFinal = !!ticket && FINAL_STATUSES.includes(ticket.status);
+  // Pode alterar status: staff, não é o criador, (não tem analista OU é o analista responsável),
+  // o chamado já foi priorizado e não foi encerrado (Fechado/Cancelado). A API valida as mesmas regras.
+  const canChangeStatus = isStaff && !!ticket && !isCreator && !hasOtherAssignee && !isPending && !isFinal;
   const isFinished = !!ticket && FINISHED_STATUSES.includes(ticket.status);
   // Pode repriorizar: Analista/Admin, chamado já priorizado e ainda não finalizado (regra também da API)
   const canReprioritize = isStaff && !!ticket && !isPending && !isFinished;
@@ -195,6 +202,7 @@ export default function TicketDetail() {
     try {
       const updated = await ticketService.reprioritize(ticket.id);
       setTicket(updated);
+      setHistoryKey((k) => k + 1);
       setRepriOpen(false);
       toast({
         title: "Chamado repriorizado",
@@ -213,17 +221,33 @@ export default function TicketDetail() {
     }
   };
 
-  const handleChangeStatus = async (newStatus: string) => {
-    if (!ticket || !user) return;
+  const handleChangeStatus = (newStatus: string) => {
+    if (!ticket) return;
     const status = Number(newStatus) as StatusEnum;
     if (status === ticket.status) return;
+    if (FINAL_STATUSES.includes(status)) {
+      setConfirmFinalStatus(status);
+      return;
+    }
+    void applyStatus(status);
+  };
+
+  const applyStatus = async (status: StatusEnum) => {
+    if (!ticket || !user) return;
     setUpdatingStatus(true);
     try {
       const updated = await ticketService.changeStatus(ticket.id, status, user.id);
       setTicket(updated);
+      setHistoryKey((k) => k + 1);
+      setConfirmFinalStatus(null);
       toast({
         title: "Status atualizado",
-        description: `Chamado agora está como "${STATUS_LABELS[status]}". Você foi atribuído como responsável.`,
+        description:
+          status === StatusEnum.ABERTO
+            ? "Chamado devolvido para a fila: você não é mais o responsável e outro analista pode assumi-lo."
+            : FINAL_STATUSES.includes(status)
+              ? `Chamado encerrado como "${STATUS_LABELS[status]}". Ele não poderá mais ser alterado.`
+              : `Chamado agora está como "${STATUS_LABELS[status]}". Você é o analista responsável.`,
       });
     } catch (err) {
       toast({
@@ -313,12 +337,17 @@ export default function TicketDetail() {
                   Você criou este chamado e por isso não pode assumi-lo.
                 </p>
               )}
+              {isStaff && isFinal && (
+                <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
+                  Chamado encerrado: fechados e cancelados não podem mais ser alterados.
+                </p>
+              )}
               {isStaff && !isCreator && !hasOtherAssignee && isPending && (
                 <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
                   O chamado está sendo priorizado. Atualize a página em instantes para assumi-lo.
                 </p>
               )}
-              {isStaff && !isCreator && hasOtherAssignee && (
+              {isStaff && !isCreator && hasOtherAssignee && !isFinal && (
                 <p className="-mt-2 mb-4 text-xs italic text-muted-foreground">
                   Este chamado já está atribuído a outro analista e não pode ser transferido.
                 </p>
@@ -501,6 +530,48 @@ export default function TicketDetail() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+
+          <AlertDialog
+            open={confirmFinalStatus !== null}
+            onOpenChange={(open) => !open && !updatingStatus && setConfirmFinalStatus(null)}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {confirmFinalStatus === StatusEnum.CANCELADO ? "Cancelar chamado?" : "Fechar chamado?"}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {confirmFinalStatus === StatusEnum.CANCELADO
+                    ? "O chamado será encerrado sem solução. "
+                    : "O chamado será encerrado definitivamente. "}
+                  Depois disso, o status não poderá mais ser alterado nem o chamado repriorizado.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={updatingStatus}>Voltar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (confirmFinalStatus !== null) void applyStatus(confirmFinalStatus);
+                  }}
+                  disabled={updatingStatus}
+                  className={
+                    confirmFinalStatus === StatusEnum.CANCELADO
+                      ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      : undefined
+                  }
+                >
+                  {updatingStatus
+                    ? "Salvando..."
+                    : confirmFinalStatus === StatusEnum.CANCELADO
+                      ? "Cancelar chamado"
+                      : "Fechar chamado"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <TicketHistory ticketId={ticket.id} refreshKey={historyKey} />
 
           {/* Comentários */}
           <Card className="mt-6 p-6">

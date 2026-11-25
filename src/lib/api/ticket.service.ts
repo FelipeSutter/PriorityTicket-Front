@@ -1,8 +1,9 @@
 import { apiRequest, normalizePaged } from "./http";
 import { USE_MOCK } from "./config";
-import { delay, genId, mockNow, mockState, rankTickets } from "./mock/db";
+import { addMockLog, delay, genId, mockNow, mockState, rankTickets } from "./mock/db";
 import { calculateScore, priorityFromScore } from "./priority";
 import {
+  FINAL_STATUSES,
   FINISHED_STATUSES,
   RoleEnum,
   StatusEnum,
@@ -11,6 +12,7 @@ import {
   type PageRequest,
   type Ticket,
   type TicketListFilters,
+  type TicketStatusLog,
   type UpdateTicketRequest,
 } from "./models";
 
@@ -83,6 +85,9 @@ export const ticketService = {
         updatedAt: mockNow(),
       };
       mockState.tickets.unshift(ticket);
+      // Abertura e priorização (imediata no mock) são mudanças do sistema
+      addMockLog(id, StatusEnum.PENDENTE_PRIORIZACAO, null);
+      addMockLog(id, StatusEnum.ABERTO, null);
       return delay(ticket);
     }
     return apiRequest<Ticket>("/Ticket", { method: "POST", body: payload });
@@ -134,7 +139,8 @@ export const ticketService = {
   /**
    * Altera o status e atribui o chamado a quem alterou.
    * Regras (validadas também pela API): só Analista/Admin; o criador não pode assumi-lo;
-   * um chamado já atribuído não pode ser transferido.
+   * um chamado já atribuído não pode ser transferido; Fechado e Cancelado são definitivos;
+   * "Aberto" devolve o chamado para a fila, sem analista responsável.
    */
   changeStatus(id: string, status: StatusEnum, actingUserId: string) {
     if (USE_MOCK) {
@@ -144,6 +150,9 @@ export const ticketService = {
       if (!acting || acting.role === RoleEnum.User) {
         return Promise.reject(new Error("Somente analistas e administradores podem atualizar chamados."));
       }
+      if (FINAL_STATUSES.includes(t.status)) {
+        return Promise.reject(new Error("Chamados fechados ou cancelados não podem mais ser alterados."));
+      }
       if (t.userId === actingUserId) {
         return Promise.reject(new Error("O criador do chamado não pode assumi-lo nem alterar seu status."));
       }
@@ -152,10 +161,12 @@ export const ticketService = {
           new Error("Este chamado já está atribuído a outro analista e não pode ser transferido."),
         );
       }
+      const release = status === StatusEnum.ABERTO;
+      if (status !== t.status) addMockLog(t.id, status, acting.id);
       t.status = status;
-      t.userUpdatedId = acting.id;
-      t.userUpdatedName = acting.name;
-      t.userUpdatedEmail = acting.email;
+      t.userUpdatedId = release ? null : acting.id;
+      t.userUpdatedName = release ? null : acting.name;
+      t.userUpdatedEmail = release ? null : acting.email;
       t.updatedAt = mockNow();
       return delay(t);
     }
@@ -194,11 +205,20 @@ export const ticketService = {
       );
       t.priorityScore = score;
       t.priorityLevel = priorityFromScore(score);
+      if (t.status !== StatusEnum.REPRIORIZADO) addMockLog(t.id, StatusEnum.REPRIORIZADO, mockState.currentUserId);
       t.status = StatusEnum.REPRIORIZADO;
       t.updatedAt = mockNow();
       return delay(t);
     }
     return apiRequest<Ticket>(`/Ticket/${id}/reprioritize`, { method: "POST" });
+  },
+
+  /** Histórico de status do chamado (quem fez cada mudança e o período de cada status) */
+  history(id: string): Promise<TicketStatusLog[]> {
+    if (USE_MOCK) {
+      return delay(mockState.logs.filter((l) => l.ticketId === id));
+    }
+    return apiRequest<TicketStatusLog[]>(`/Ticket/${id}/history`);
   },
 
   remove(id: string) {

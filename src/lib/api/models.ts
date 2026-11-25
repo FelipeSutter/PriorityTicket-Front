@@ -75,6 +75,19 @@ export interface Ticket {
   updatedAt: string | null;
 }
 
+/** Item do histórico de status (tb_logs): quem fez a mudança e o período do status */
+export interface TicketStatusLog {
+  id: string;
+  ticketId: string;
+  status: StatusEnum;
+  /** null = mudança feita pelo sistema (ou usuário excluído) */
+  userId: string | null;
+  userName: string | null;
+  createdAt: string;
+  /** null = status atual */
+  endedAt: string | null;
+}
+
 export interface Comment {
   id: string;
   content: string;
@@ -161,6 +174,9 @@ export const FINISHED_STATUSES: StatusEnum[] = [
   StatusEnum.FECHADO,
   StatusEnum.CANCELADO,
 ];
+
+/** Encerramento definitivo: o chamado não pode mais ser alterado */
+export const FINAL_STATUSES: StatusEnum[] = [StatusEnum.FECHADO, StatusEnum.CANCELADO];
 
 export interface PagedResult<T> {
   data: T[];

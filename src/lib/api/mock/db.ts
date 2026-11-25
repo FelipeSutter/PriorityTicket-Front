@@ -5,6 +5,7 @@ import {
   StatusEnum,
   type Comment,
   type Ticket,
+  type TicketStatusLog,
   type TicketVariable,
   type User,
   type Variable,
@@ -101,11 +102,47 @@ export const mockComments: Comment[] = [
   { id: "c-4", content: "Consegui reproduzir o erro. Parece ser problema na query de agregação.", ticketId: "t-1002", userId: "u-005", userName: "Eduarda Pires", createdAt: daysAgo(1), updatedAt: daysAgo(1) },
 ];
 
+/**
+ * Histórico coerente com o status atual de cada chamado (mesma lógica da carga de exemplo da API):
+ * abertura e priorização são do sistema; as demais mudanças, do analista responsável
+ * (ou da administradora, na repriorização sem responsável).
+ */
+function buildLogs(t: Ticket): TicketStatusLog[] {
+  const paths: Record<StatusEnum, StatusEnum[]> = {
+    [StatusEnum.PENDENTE_PRIORIZACAO]: [StatusEnum.PENDENTE_PRIORIZACAO],
+    [StatusEnum.ABERTO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO],
+    [StatusEnum.EM_PROGRESSO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO, StatusEnum.EM_PROGRESSO],
+    [StatusEnum.RESOLVIDO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO, StatusEnum.EM_PROGRESSO, StatusEnum.RESOLVIDO],
+    [StatusEnum.FECHADO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO, StatusEnum.EM_PROGRESSO, StatusEnum.RESOLVIDO, StatusEnum.FECHADO],
+    [StatusEnum.CANCELADO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO, StatusEnum.CANCELADO],
+    [StatusEnum.REPRIORIZADO]: [StatusEnum.PENDENTE_PRIORIZACAO, StatusEnum.ABERTO, StatusEnum.REPRIORIZADO],
+  };
+  const path = paths[t.status];
+  const start = new Date(t.createdAt).getTime();
+  const end = new Date(t.updatedAt ?? t.createdAt).getTime();
+  const at = (i: number) =>
+    new Date(i === 0 ? start : i === 1 ? start + 60_000 : start + 60_000 + ((end - start - 60_000) * (i - 1)) / (path.length - 2)).toISOString();
+  return path.map((status, i) => {
+    const user =
+      i < 2 ? null : status === StatusEnum.REPRIORIZADO && !t.userUpdatedId ? userById("u-001") : userById(t.userUpdatedId ?? null);
+    return {
+      id: `log-${t.id}-${i}`,
+      ticketId: t.id,
+      status,
+      userId: user?.id ?? null,
+      userName: user?.name ?? null,
+      createdAt: at(i),
+      endedAt: i < path.length - 1 ? at(i + 1) : null,
+    };
+  });
+}
+
 export const mockState = {
   users: [...mockUsers],
   variables: [...mockVariables],
   tickets: [...mockTickets],
   comments: [...mockComments],
+  logs: mockTickets.flatMap(buildLogs),
   // usuário "logado" por padrão no mock
   currentUserId: "u-001",
 };
@@ -124,6 +161,24 @@ export function rankTickets(items: Ticket[]): Ticket[] {
       b.priorityScore - a.priorityScore ||
       new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
+}
+
+/** Registra uma mudança de status no mock (encerra o status anterior, como a API) */
+export function addMockLog(ticketId: string, status: StatusEnum, userId: string | null) {
+  const now = new Date().toISOString();
+  mockState.logs.forEach((l) => {
+    if (l.ticketId === ticketId && l.endedAt === null) l.endedAt = now;
+  });
+  const user = userId ? mockState.users.find((u) => u.id === userId) ?? null : null;
+  mockState.logs.push({
+    id: `log-${ticketId}-${mockState.logs.length}`,
+    ticketId,
+    status,
+    userId: user?.id ?? null,
+    userName: user?.name ?? null,
+    createdAt: now,
+    endedAt: null,
+  });
 }
 
 export function mockNow() {

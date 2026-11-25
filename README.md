@@ -63,14 +63,14 @@ Status e níveis aparecem em todo o sistema como **badges** (componente `Badge` 
 | Status | Badge | Significado |
 | ------ | ----- | ----------- |
 | Pendente priorização | ⏳ cinza | Acabou de ser aberto; a API está calculando o score. |
-| Aberto | ◉ azul-claro | Priorizado e aguardando atendimento. |
+| Aberto | ◉ azul-claro | Priorizado e aguardando atendimento (ou devolvido à fila, sem analista responsável). |
 | Em progresso | ▶ índigo | Um analista assumiu e está trabalhando. |
 | Repriorizado | ↻ âmbar | Teve o score recalculado com os pesos atuais. |
 | Resolvido | ✔ verde | A solução foi aplicada; aguarda a confirmação de quem abriu. |
-| Fechado | 🔒 cinza-escuro | Encerrado de vez: solução confirmada (ou resolvido sem retorno), nada mais a fazer. |
-| Cancelado | ✖ vermelho | Encerrado sem solução (duplicado, aberto por engano, deixou de ser necessário). |
+| Fechado | 🔒 cinza-escuro | Encerrado de vez: solução confirmada (ou resolvido sem retorno). **Definitivo**: não pode mais ser alterado. |
+| Cancelado | ✖ vermelho | Encerrado sem solução (duplicado, aberto por engano, deixou de ser necessário). **Definitivo**: não pode mais ser alterado. |
 
-> **Resolvido × Fechado** (conceito do ITIL): *resolvido* significa que a solução foi aplicada, mas o chamado ainda pode voltar se o usuário disser que o problema continua; *fechado* é o encerramento definitivo. No sistema, os dois são status finais (vão para o fim do ranking e não podem ser repriorizados), e a passagem de um para o outro é feita manualmente pelo analista.
+> **Resolvido × Fechado** (conceito do ITIL): *resolvido* significa que a solução foi aplicada, mas o chamado ainda pode voltar se o usuário disser que o problema continua; *fechado* é o encerramento definitivo. No sistema, os dois são status finais (vão para o fim do ranking e não podem ser repriorizados), e a passagem de um para o outro é feita manualmente pelo analista. Um chamado resolvido ainda pode voltar ao atendimento; depois de **Fechado** ou **Cancelado**, não.
 
 ## 2. Perfis de acesso
 
@@ -89,6 +89,8 @@ Regras importantes (aplicadas na tela **e** na API):
 
 - quem **criou** o chamado não pode assumi-lo;
 - um chamado **já atribuído** a outro analista não pode ser transferido;
+- voltar o status para **Aberto** devolve o chamado à fila, **sem** analista responsável, e outro analista pode assumi-lo;
+- chamados **Fechados** ou **Cancelados** não podem mais ser alterados;
 - chamados **finalizados** (Resolvido, Fechado, Cancelado) não podem ser repriorizados.
 
 ## 3. Telas e funcionalidades
@@ -121,13 +123,13 @@ Filtros por **status** e **nível de prioridade** e busca por título ou descri�
 
 ### 3.5 Detalhe do chamado
 
-Dados do chamado, nível e score, criador e analista responsável e a lista de **variáveis com o cálculo de cada uma** (`nota × peso aplicado`), cuja soma é o score. Abaixo, os comentários.
+Dados do chamado, nível e score, criador e analista responsável e a lista de **variáveis com o cálculo de cada uma** (`nota × peso aplicado`), cuja soma é o score. Abaixo, o **histórico de status** — uma linha do tempo com cada mudança, quem a fez (“Sistema” na abertura e na priorização automática) e quanto tempo o chamado ficou em cada status — e os comentários.
 
 ![Detalhe do chamado](docs/screenshots/05-detalhe-chamado.png)
 
 ### 3.6 Alterar status (assumir o chamado)
 
-O analista escolhe o novo status (Aberto, Em progresso, Resolvido, Fechado ou Cancelado) e passa a ser o **responsável** pelo chamado. A opção não aparece para o criador do chamado nem quando ele já é de outro analista.
+O analista escolhe o novo status (Aberto, Em progresso, Resolvido, Fechado ou Cancelado) e passa a ser o **responsável** pelo chamado. Escolher **Aberto** devolve o chamado à fila sem responsável. Antes de **Fechar** ou **Cancelar**, a tela pede confirmação, porque esses status são definitivos: depois deles o chamado mostra o aviso de encerrado e não pode mais ser alterado. A opção não aparece para o criador do chamado nem quando ele já é de outro analista.
 
 ![Alteração de status](docs/screenshots/06-alterar-status.png)
 
@@ -175,7 +177,7 @@ Título, descrição e uma **nota de 1 (muito baixo) a 5 (muito alto)** para cad
 
 ### 3.13 Detalhe na visão do usuário
 
-O criador acompanha o andamento: status, analista responsável, cálculo da prioridade e comentários. Ele pode comentar e editar ou excluir os próprios comentários, mas não altera o status.
+O criador acompanha o andamento: status, analista responsável, cálculo da prioridade, histórico de status e comentários. Ele pode comentar e editar ou excluir os próprios comentários, mas não altera o status.
 
 ![Detalhe na visão do usuário](docs/screenshots/15-detalhe-usuario.png)
 
@@ -247,7 +249,7 @@ PriorityTicket-Front/
   | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
   | `authService`     | `POST /Authorization/login`                                                                                                                        |
   | `userService`     | `POST /User/register`, `GET /User/{id}`, `GET /User/list`, `PUT /User/{id}`, `PUT /User/change-password`, `DELETE /User/{id}`                      |
-  | `ticketService`   | `POST /Ticket`, `GET /Ticket`, `GET /Ticket/user`, `GET /Ticket/{id}`, `PUT /Ticket/{id}`, `POST /Ticket/{id}/reprioritize`, `DELETE /Ticket/{id}` |
+  | `ticketService`   | `POST /Ticket`, `GET /Ticket`, `GET /Ticket/user`, `GET /Ticket/{id}`, `PUT /Ticket/{id}`, `POST /Ticket/{id}/reprioritize`, `GET /Ticket/{id}/history`, `DELETE /Ticket/{id}` |
   | `variableService` | `GET /Variable/list`, `GET /Variable/{id}`, `POST /Variable`, `PUT /Variable/{id}`, `DELETE /Variable/{id}`                                        |
   | `commentService`  | `POST /Comment`, `GET /Comment/ticket/{ticketId}`, `PUT /Comment/{id}`, `DELETE /Comment/{id}`                                                     |
 
