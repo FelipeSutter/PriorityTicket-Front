@@ -50,7 +50,7 @@ export interface TicketVariable {
   variableId: string;
   variableName: string;
   value: number;
-  /** Peso da variável no momento em que o chamado foi criado */
+  /** Peso usado no último cálculo (criação ou repriorização): Σ(valor × weightApplied) = priorityScore */
   weightApplied: number;
   /** true quando a variável foi excluída depois da criação do chamado */
   variableDeleted?: boolean;
@@ -150,6 +150,13 @@ export interface PageRequest {
 export const MANUAL_STATUSES: StatusEnum[] = [
   StatusEnum.ABERTO,
   StatusEnum.EM_PROGRESSO,
+  StatusEnum.RESOLVIDO,
+  StatusEnum.FECHADO,
+  StatusEnum.CANCELADO,
+];
+
+/** Status de chamados finalizados (não podem ser repriorizados; ficam no fim do ranking) */
+export const FINISHED_STATUSES: StatusEnum[] = [
   StatusEnum.RESOLVIDO,
   StatusEnum.FECHADO,
   StatusEnum.CANCELADO,

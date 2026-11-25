@@ -1,10 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -16,8 +26,12 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { ticketService } from "@/lib/api/ticket.service";
 import { commentService } from "@/lib/api/comment.service";
+import { variableService } from "@/lib/api/variable.service";
+import { calculateScore, priorityFromScore } from "@/lib/api/priority";
 import {
+  FINISHED_STATUSES,
   MANUAL_STATUSES,
+  PRIORITY_LABELS,
   PriorityLevelEnum,
   RoleEnum,
   STATUS_LABELS,
@@ -45,6 +59,16 @@ export default function TicketDetail() {
   const [comments, setComments] = useState<Comment[]>([]);
   const [commentDraft, setCommentDraft] = useState("");
   const [postingComment, setPostingComment] = useState(false);
+
+  // Repriorização: prévia calculada com os pesos atuais das variáveis
+  const [repriOpen, setRepriOpen] = useState(false);
+  const [repriLoading, setRepriLoading] = useState(false);
+  const [repriSaving, setRepriSaving] = useState(false);
+  const [repriPreview, setRepriPreview] = useState<{
+    score: number;
+    level: PriorityLevelEnum;
+    changedWeights: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -135,6 +159,59 @@ export default function TicketDetail() {
   // Pode alterar status: staff, não é o criador, (não tem analista OU é o analista responsável)
   // e o chamado já foi priorizado. A API valida as mesmas regras.
   const canChangeStatus = isStaff && !!ticket && !isCreator && !hasOtherAssignee && !isPending;
+  const isFinished = !!ticket && FINISHED_STATUSES.includes(ticket.status);
+  // Pode repriorizar: Analista/Admin, chamado já priorizado e ainda não finalizado (regra também da API)
+  const canReprioritize = isStaff && !!ticket && !isPending && !isFinished;
+
+  const openReprioritize = async () => {
+    if (!ticket) return;
+    setRepriOpen(true);
+    setRepriPreview(null);
+    setRepriLoading(true);
+    try {
+      const active = await variableService.list();
+      const weightById = new Map(active.map((v) => [v.id, v.weight]));
+      const items = (ticket.variables ?? []).map((v) => ({
+        value: v.value,
+        // Mesma regra do back-end: peso atual da variável; se foi excluída, o peso aplicado
+        weight: weightById.get(v.variableId) ?? Number(v.weightApplied),
+      }));
+      const changedWeights = (ticket.variables ?? []).filter(
+        (v) => weightById.has(v.variableId) && weightById.get(v.variableId) !== Number(v.weightApplied),
+      ).length;
+      const score = calculateScore(items);
+      setRepriPreview({ score, level: priorityFromScore(score), changedWeights });
+    } catch {
+      setRepriPreview(null);
+    } finally {
+      setRepriLoading(false);
+    }
+  };
+
+  const handleReprioritize = async () => {
+    if (!ticket) return;
+    const previous = { score: Number(ticket.priorityScore), level: ticket.priorityLevel };
+    setRepriSaving(true);
+    try {
+      const updated = await ticketService.reprioritize(ticket.id);
+      setTicket(updated);
+      setRepriOpen(false);
+      toast({
+        title: "Chamado repriorizado",
+        description: `Score ${previous.score.toFixed(2)} (${PRIORITY_LABELS[previous.level]}) → ${Number(
+          updated.priorityScore,
+        ).toFixed(2)} (${PRIORITY_LABELS[updated.priorityLevel]}).`,
+      });
+    } catch (err) {
+      toast({
+        title: "Não foi possível repriorizar",
+        description: (err as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setRepriSaving(false);
+    }
+  };
 
   const handleChangeStatus = async (newStatus: string) => {
     if (!ticket || !user) return;
@@ -276,6 +353,16 @@ export default function TicketDetail() {
                   <p className="mt-1 text-foreground">{formatDateTime(ticket.updatedAt ?? ticket.createdAt)}</p>
                 </div>
               </div>
+              {canReprioritize && (
+                <div className="mt-6 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Recalcula o score com os pesos atuais das variáveis.
+                  </p>
+                  <Button variant="outline" size="sm" onClick={openReprioritize} disabled={repriSaving}>
+                    <RefreshCw className="mr-1 size-4" /> Repriorizar
+                  </Button>
+                </div>
+              )}
             </Card>
 
             {/* Card direito - criador + analista + variáveis */}
@@ -360,6 +447,57 @@ export default function TicketDetail() {
               </div>
             </Card>
           </div>
+
+          <AlertDialog open={repriOpen} onOpenChange={(open) => !repriSaving && setRepriOpen(open)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Repriorizar chamado?</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-3 text-sm text-muted-foreground">
+                    <p>
+                      O score será recalculado com os pesos atuais das variáveis (as notas do chamado
+                      não mudam) e o status passará para "{STATUS_LABELS[StatusEnum.REPRIORIZADO]}".
+                    </p>
+                    {repriLoading && <Skeleton className="h-14 w-full" />}
+                    {!repriLoading && repriPreview && (
+                      <div className="grid grid-cols-2 gap-3 rounded-lg border border-border p-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-wide">Atual</p>
+                          <p className="font-medium text-foreground">
+                            {Number(ticket.priorityScore).toFixed(2)} ·{" "}
+                            {PRIORITY_LABELS[ticket.priorityLevel]}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs uppercase tracking-wide">Após repriorizar</p>
+                          <p className="font-medium text-foreground">
+                            {repriPreview.score.toFixed(2)} · {PRIORITY_LABELS[repriPreview.level]}
+                          </p>
+                        </div>
+                        <p className="col-span-2 text-xs">
+                          {repriPreview.changedWeights > 0
+                            ? `${repriPreview.changedWeights} variável(is) com peso diferente do usado no último cálculo.`
+                            : "Os pesos não mudaram desde o último cálculo: o score deve continuar o mesmo."}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={repriSaving}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void handleReprioritize();
+                  }}
+                  disabled={repriSaving || repriLoading}
+                >
+                  {repriSaving ? "Repriorizando..." : "Repriorizar"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Comentários */}
           <Card className="mt-6 p-6">

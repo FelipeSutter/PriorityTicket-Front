@@ -1,4 +1,5 @@
 import {
+  FINISHED_STATUSES,
   PriorityLevelEnum,
   RoleEnum,
   StatusEnum,
@@ -109,7 +110,7 @@ export const mockState = {
   currentUserId: "u-001",
 };
 
-const FINISHED = new Set([StatusEnum.RESOLVIDO, StatusEnum.FECHADO, StatusEnum.CANCELADO]);
+const FINISHED = new Set(FINISHED_STATUSES);
 
 /**
  * Mesma ordenação do back-end: ativos antes dos finalizados, depois nível,

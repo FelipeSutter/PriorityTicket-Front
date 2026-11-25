@@ -3,6 +3,7 @@ import { USE_MOCK } from "./config";
 import { delay, genId, mockNow, mockState, rankTickets } from "./mock/db";
 import { calculateScore, priorityFromScore } from "./priority";
 import {
+  FINISHED_STATUSES,
   RoleEnum,
   StatusEnum,
   type CreateTicketRequest,
@@ -167,16 +168,29 @@ export const ticketService = {
     );
   },
 
-  /** Recalcula a prioridade com os pesos atuais das variáveis (Analista/Admin) */
+  /**
+   * Recalcula a prioridade com os pesos atuais das variáveis (Analista/Admin).
+   * Chamados pendentes de priorização ou finalizados não podem ser repriorizados.
+   */
   reprioritize(id: string) {
     if (USE_MOCK) {
       const t = mockState.tickets.find((x) => x.id === id);
       if (!t) return Promise.reject(new Error("Ticket não encontrado"));
+      if (t.status === StatusEnum.PENDENTE_PRIORIZACAO) {
+        return Promise.reject(new Error("O chamado ainda está aguardando a primeira priorização."));
+      }
+      if (FINISHED_STATUSES.includes(t.status)) {
+        return Promise.reject(
+          new Error("Chamados resolvidos, fechados ou cancelados não podem ser repriorizados."),
+        );
+      }
+      // Igual ao back-end: usa o peso atual (ou o último aplicado, se a variável foi excluída)
+      // e atualiza weightApplied, para que Σ(nota × peso aplicado) continue igual ao score.
+      (t.variables ?? []).forEach((v) => {
+        v.weightApplied = mockState.variables.find((x) => x.id === v.variableId)?.weight ?? v.weightApplied;
+      });
       const score = calculateScore(
-        (t.variables ?? []).map((v) => ({
-          value: v.value,
-          weight: mockState.variables.find((x) => x.id === v.variableId)?.weight ?? v.weightApplied,
-        })),
+        (t.variables ?? []).map((v) => ({ value: v.value, weight: v.weightApplied })),
       );
       t.priorityScore = score;
       t.priorityLevel = priorityFromScore(score);
