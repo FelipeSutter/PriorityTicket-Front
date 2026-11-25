@@ -1,46 +1,60 @@
+import type { LucideIcon } from "lucide-react";
+import { CircleCheck, CircleDot, CirclePlay, CircleX, Hourglass, Lock, RefreshCw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { STATUS_LABELS, StatusEnum } from "@/lib/api/models";
 
-const COLOR: Record<StatusEnum, string> = {
-  [StatusEnum.PENDENTE_PRIORIZACAO]: "text-muted-foreground",
-  [StatusEnum.ABERTO]: "text-feedback-open",
-  [StatusEnum.EM_PROGRESSO]: "text-feedback-progress",
-  [StatusEnum.RESOLVIDO]: "text-feedback-done",
-  [StatusEnum.FECHADO]: "text-feedback-done",
-  [StatusEnum.CANCELADO]: "text-feedback-danger",
-  [StatusEnum.REPRIORIZADO]: "text-amber-600",
-};
-
-const PILL_BG: Record<StatusEnum, string> = {
-  [StatusEnum.PENDENTE_PRIORIZACAO]: "bg-muted text-muted-foreground",
-  [StatusEnum.ABERTO]: "bg-feedback-open/10 text-feedback-open",
-  [StatusEnum.EM_PROGRESSO]: "bg-feedback-progress/10 text-feedback-progress",
-  [StatusEnum.RESOLVIDO]: "bg-feedback-done/10 text-feedback-done",
-  [StatusEnum.FECHADO]: "bg-feedback-done/10 text-feedback-done",
-  [StatusEnum.CANCELADO]: "bg-feedback-danger/10 text-feedback-danger",
-  [StatusEnum.REPRIORIZADO]: "bg-amber-500/10 text-amber-600",
+/**
+ * Cor e ícone de cada status. Fechado e Resolvido têm aparências diferentes:
+ * Resolvido = solução aplicada (verde); Fechado = chamado encerrado/arquivado (cinza com cadeado).
+ */
+const STATUS_STYLE: Record<StatusEnum, { icon: LucideIcon; className: string }> = {
+  [StatusEnum.PENDENTE_PRIORIZACAO]: {
+    icon: Hourglass,
+    className: "border-slate-200 bg-slate-100 text-slate-600",
+  },
+  [StatusEnum.ABERTO]: {
+    icon: CircleDot,
+    className: "border-sky-200 bg-sky-50 text-sky-700",
+  },
+  [StatusEnum.EM_PROGRESSO]: {
+    icon: CirclePlay,
+    className: "border-indigo-200 bg-indigo-50 text-indigo-700",
+  },
+  [StatusEnum.RESOLVIDO]: {
+    icon: CircleCheck,
+    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  },
+  [StatusEnum.FECHADO]: {
+    icon: Lock,
+    className: "border-slate-300 bg-slate-200 text-slate-700",
+  },
+  [StatusEnum.CANCELADO]: {
+    icon: CircleX,
+    className: "border-red-200 bg-red-50 text-red-700",
+  },
+  [StatusEnum.REPRIORIZADO]: {
+    icon: RefreshCw,
+    className: "border-amber-200 bg-amber-50 text-amber-700",
+  },
 };
 
 interface Props {
   status: StatusEnum;
-  variant?: "text" | "pill";
   className?: string;
 }
 
-export function TicketStatusLabel({ status, variant = "text", className }: Props) {
-  if (variant === "pill") {
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
-          PILL_BG[status],
-          className,
-        )}
-      >
-        <span className="size-1.5 rounded-full bg-current" />
-        {STATUS_LABELS[status]}
-      </span>
-    );
-  }
-  return <span className={cn("text-sm", COLOR[status], className)}>{STATUS_LABELS[status]}</span>;
+/** Badge (shadcn/ui) com ícone e cor do status do chamado */
+export function TicketStatusLabel({ status, className }: Props) {
+  const style = STATUS_STYLE[status] ?? STATUS_STYLE[StatusEnum.PENDENTE_PRIORIZACAO];
+  const Icon = style.icon;
+  return (
+    <Badge
+      variant="outline"
+      className={cn("gap-1.5 whitespace-nowrap px-2.5 py-1 font-medium", style.className, className)}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {STATUS_LABELS[status] ?? "—"}
+    </Badge>
+  );
 }

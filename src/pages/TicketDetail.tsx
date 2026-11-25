@@ -284,25 +284,28 @@ export default function TicketDetail() {
                     onValueChange={handleChangeStatus}
                     disabled={updatingStatus}
                   >
-                    <SelectTrigger className="h-9 w-[180px] rounded-full border-border bg-background text-xs font-medium">
+                    <SelectTrigger
+                      className="h-10 w-[210px] rounded-full border-border bg-background text-xs font-medium"
+                      aria-label="Alterar status do chamado"
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {/* Status definido pelo sistema (ex.: Repriorizado) aparece só como valor atual */}
                       {!MANUAL_STATUSES.includes(ticket.status) && (
                         <SelectItem value={String(ticket.status)} disabled>
-                          {STATUS_LABELS[ticket.status]}
+                          <TicketStatusLabel status={ticket.status} />
                         </SelectItem>
                       )}
                       {MANUAL_STATUSES.map((s) => (
                         <SelectItem key={s} value={String(s)}>
-                          {STATUS_LABELS[s]}
+                          <TicketStatusLabel status={s} />
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 ) : (
-                  <TicketStatusLabel status={ticket.status as StatusEnum} variant="pill" />
+                  <TicketStatusLabel status={ticket.status as StatusEnum} />
                 )}
               </div>
               {isStaff && isCreator && (
@@ -331,7 +334,7 @@ export default function TicketDetail() {
                   </p>
                   <TicketPriorityLabel
                     level={ticket.priorityLevel as PriorityLevelEnum}
-                    className="mt-1 block"
+                    className="mt-1"
                   />
                 </div>
                 <div>

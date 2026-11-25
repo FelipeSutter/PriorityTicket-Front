@@ -16,7 +16,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { ticketService } from "@/lib/api/ticket.service";
 import {
-  PRIORITY_LABELS,
   PriorityLevelEnum,
   RoleEnum,
   STATUS_LABELS,
@@ -124,27 +123,34 @@ export default function Tickets() {
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-44 bg-background">
+            <SelectTrigger className="w-full sm:w-56 bg-background" aria-label="Filtrar por status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os status</SelectItem>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              {Object.keys(STATUS_LABELS).map((value) => (
                 <SelectItem key={value} value={value}>
-                  {label}
+                  <TicketStatusLabel status={Number(value) as StatusEnum} />
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="w-full sm:w-52 bg-background">
+            <SelectTrigger className="w-full sm:w-52 bg-background" aria-label="Filtrar por nível de prioridade">
               <SelectValue placeholder="Nível de priorização" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas as prioridades</SelectItem>
-              {Object.entries(PRIORITY_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
+              {/* Do mais crítico para o não priorizado */}
+              {[
+                PriorityLevelEnum.CRITICA,
+                PriorityLevelEnum.ALTA,
+                PriorityLevelEnum.MEDIA,
+                PriorityLevelEnum.BAIXA,
+                PriorityLevelEnum.NAO_PRIORIZADO,
+              ].map((level) => (
+                <SelectItem key={level} value={String(level)}>
+                  <TicketPriorityLabel level={level} />
                 </SelectItem>
               ))}
             </SelectContent>

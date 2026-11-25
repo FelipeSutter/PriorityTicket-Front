@@ -46,12 +46,31 @@ Em muitas equipes de suporte, os chamados são atendidos por ordem de chegada. O
 2. A API calcula o **score** (`Σ nota × peso`, de 0 a 5) e classifica o chamado em **Baixa, Média, Alta ou Crítica**.
 3. A listagem mostra os chamados em **ranking**: ativos primeiro, depois nível, score e o mais antigo.
 
-| Score       | Nível      |
-| ----------- | ---------- |
-| 4.5 a 5     | 🔴 Crítico |
-| 3.5 a < 4.5 | 🟠 Alto    |
-| 2 a < 3.5   | 🟡 Médio   |
-| 0 a < 2     | 🟢 Baixo   |
+Status e níveis aparecem em todo o sistema como **badges** (componente `Badge` do shadcn/ui) com cor e ícone próprios, inclusive dentro dos filtros e do seletor de status.
+
+**Níveis de prioridade**
+
+| Score | Nível | Badge |
+| ----- | ----- | ----- |
+| 4.5 a 5 | Crítico | ⚠️ vermelho sólido |
+| 3.5 a < 4.5 | Alto | ↑ laranja |
+| 2 a < 3.5 | Médio | = amarelo |
+| 0 a < 2 | Baixo | ↓ verde |
+| — | Não priorizado | ◌ cinza (aguardando o cálculo) |
+
+**Status do chamado**
+
+| Status | Badge | Significado |
+| ------ | ----- | ----------- |
+| Pendente priorização | ⏳ cinza | Acabou de ser aberto; a API está calculando o score. |
+| Aberto | ◉ azul-claro | Priorizado e aguardando atendimento. |
+| Em progresso | ▶ índigo | Um analista assumiu e está trabalhando. |
+| Repriorizado | ↻ âmbar | Teve o score recalculado com os pesos atuais. |
+| Resolvido | ✔ verde | A solução foi aplicada; aguarda a confirmação de quem abriu. |
+| Fechado | 🔒 cinza-escuro | Encerrado de vez: solução confirmada (ou resolvido sem retorno), nada mais a fazer. |
+| Cancelado | ✖ vermelho | Encerrado sem solução (duplicado, aberto por engano, deixou de ser necessário). |
+
+> **Resolvido × Fechado** (conceito do ITIL): *resolvido* significa que a solução foi aplicada, mas o chamado ainda pode voltar se o usuário disser que o problema continua; *fechado* é o encerramento definitivo. No sistema, os dois são status finais (vão para o fim do ranking e não podem ser repriorizados), e a passagem de um para o outro é feita manualmente pelo analista.
 
 ## 2. Perfis de acesso
 
