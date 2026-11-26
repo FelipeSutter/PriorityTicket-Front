@@ -5,23 +5,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ticketService } from "@/lib/api/ticket.service";
 import { queryKeys } from "@/lib/api/queries";
 import { formatDateTime } from "@/lib/utils/avatar";
+import { formatDuration } from "@/lib/utils/duration";
 import { TicketStatusLabel } from "./TicketStatusLabel";
 
 interface Props {
   ticketId: string;
 }
 
-/** Duração legível entre duas datas (ex.: "2 d 3 h", "45 min") */
-function formatDuration(start: string, end: string | null): string {
-  const ms = (end ? new Date(end) : new Date()).getTime() - new Date(start).getTime();
-  const minutes = Math.max(0, Math.round(ms / 60000));
-  if (minutes < 1) return "menos de 1 min";
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
-  const days = Math.floor(hours / 24);
-  return `${days} d${hours % 24 ? ` ${hours % 24} h` : ""}`;
-}
+/** Duração entre duas datas (fim nulo = até agora) */
+const durationBetween = (start: string, end: string | null) =>
+  formatDuration(((end ? new Date(end) : new Date()).getTime() - new Date(start).getTime()) / 1000);
 
 /**
  * Histórico de status do chamado (tb_logs): cada mudança, quem a fez e quanto tempo o
@@ -89,8 +82,8 @@ export function TicketHistory({ ticketId }: Props) {
                     <span className="mx-1.5">·</span>
                     <span className={current ? "font-medium text-primary" : undefined}>
                       {current
-                        ? `status atual há ${formatDuration(item.createdAt, null)}`
-                        : `durou ${formatDuration(item.createdAt, item.endedAt)}`}
+                        ? `status atual há ${durationBetween(item.createdAt, null)}`
+                        : `durou ${durationBetween(item.createdAt, item.endedAt)}`}
                     </span>
                   </div>
                 </div>

@@ -83,6 +83,7 @@ Status e níveis aparecem em todo o sistema como **badges** (componente `Badge` 
 | Comentar (editar/excluir os próprios comentários) | nos próprios chamados |        ✔        |        ✔        |
 | Alterar status e assumir chamado                  |           —           |        ✔        |        ✔        |
 | Repriorizar chamado                               |           —           |        ✔        |        ✔        |
+| Dashboards (gerais e comparação de modelos)       |           —           |        ✔        |        ✔        |
 | Gerenciar variáveis de priorização                |           —           |        —        |        ✔        |
 | Gerenciar usuários                                |           —           |        —        |        ✔        |
 
@@ -182,6 +183,18 @@ O criador acompanha o andamento: status, analista responsável, cálculo da prio
 
 ![Detalhe na visão do usuário](docs/screenshots/15-detalhe-usuario.png)
 
+### 3.14 Dashboards gerais (Analista / Administrador)
+
+No menu lateral, **Dashboards** é um grupo com seta que abre dois itens. Em **Dashboards gerais**: chamados ativos, abertos e resolvidos no período, tempo médio de resolução, volume por status (barras) e por nível (rosca), tempo médio em cada status (onde os chamados ficam parados) e tempo médio até o 1º atendimento e até a resolução em cada nível. O filtro de período vai de 7 dias a todo o período.
+
+![Dashboards gerais](docs/screenshots/16-dashboards-gerais.png)
+
+### 3.15 Comparação de modelos (Analista / Administrador)
+
+Compara o nível dado pelo modelo ponderado (todas as variáveis com seus pesos) com o da matriz tradicional Impacto × Urgência (estilo ITIL: soma ≥ 9 Crítico, ≥ 7 Alto, ≥ 5 Médio, senão Baixo). Mostra o % de concordância, quantos chamados o modelo ponderado priorizou acima e abaixo, a matriz de concordância (diagonal = os dois concordam) e as divergências, com o motivo e o link para o chamado.
+
+![Comparação de modelos](docs/screenshots/17-comparacao-modelos.png)
+
 ## 4. Tecnologias
 
 | Tecnologia                            | Uso                                 |
@@ -217,17 +230,19 @@ PriorityTicket-Front/
     │   ├── profile/              # diálogos de perfil e troca de senha
     │   ├── tickets/              # comentários, histórico e rótulos de status/prioridade
     │   ├── variables/            # diálogo de criação/edição de variável
+    │   ├── dashboard/            # partes dos dashboards (cartões, barras, rosca, filtro de período)
     │   └── ui/                   # componentes shadcn/ui
     ├── lib/
     │   ├── api/                  # cliente HTTP, services, modelos e modo mock
     │   │   ├── http.ts           # fetch + token + tratamento de erros + paginação
     │   │   ├── models.ts         # tipos, enums e rótulos (espelham a API)
     │   │   ├── priority.ts       # cálculo do score/nível (igual ao da API)
+    │   │   ├── dashboard.ts      # cálculos dos dashboards (iguais aos da API), usados no modo mock
     │   │   ├── queries.ts        # React Query: cliente, chaves de cache e invalidação
     │   │   ├── *.service.ts      # auth, user, ticket, variable, comment
     │   │   └── mock/db.ts        # dados em memória para o modo mock
     │   └── utils/                # iniciais do avatar, formatação de datas
-    ├── pages/                    # Login, Register, Tickets, CreateTicket, TicketDetail, AdminVariables, AdminUsers
+    ├── pages/                    # Login, Register, Tickets, CreateTicket, TicketDetail, AdminVariables, AdminUsers, DashboardOverview, ModelComparison
     └── test/                     # testes unitários
 ```
 
@@ -242,6 +257,8 @@ PriorityTicket-Front/
 | `/chamados/:id`    | Detalhe do chamado                                  | autenticado (criador ou Analista/Admin) |
 | `/admin/variaveis` | Variáveis de priorização                            | Administrador                           |
 | `/admin/usuarios`  | Usuários                                            | Administrador                           |
+| `/dashboards/gerais` | Dashboards gerais                                 | Analista e Administrador                |
+| `/dashboards/comparacao` | Comparação de modelos                         | Analista e Administrador                |
 
 ## 7. Integração com a API
 
@@ -255,6 +272,7 @@ PriorityTicket-Front/
   | `ticketService`   | `POST /Ticket`, `GET /Ticket`, `GET /Ticket/user`, `GET /Ticket/{id}`, `PUT /Ticket/{id}`, `POST /Ticket/{id}/reprioritize`, `GET /Ticket/{id}/history`, `DELETE /Ticket/{id}` |
   | `variableService` | `GET /Variable/list`, `GET /Variable/{id}`, `POST /Variable`, `PUT /Variable/{id}`, `DELETE /Variable/{id}`                                        |
   | `commentService`  | `POST /Comment`, `GET /Comment/ticket/{ticketId}`, `PUT /Comment/{id}`, `DELETE /Comment/{id}`                                                     |
+  | `dashboardService` | `GET /Dashboard/overview`, `GET /Dashboard/model-comparison`                                                                                     |
 
 - **Cache (React Query)** (`src/lib/api/queries.ts`): as telas carregam os dados com `useQuery`. Ao voltar para uma tela já visitada (ex.: do detalhe para o ranking), os dados aparecem na hora, sem nova requisição, e só são atualizados em segundo plano depois de 30 s. Cada alteração (mudar status, repriorizar, abrir chamado, comentar, editar variável, excluir usuário, editar o perfil) invalida os dados afetados, então nada fica desatualizado. Chamados aguardando priorização são reconsultados sozinhos até a API terminar o cálculo, e o cache inteiro é descartado no login e no logout. A API tem o próprio cache (Redis); este evita até a requisição.
 - **Sessão**: o token, a expiração e os dados do usuário ficam no `localStorage`, compartilhados por todas as abas do navegador. A sessão sobrevive ao recarregar a página e ao fechar o navegador, e termina no logout ou quando o token expira. Sair (ou entrar com outro usuário) em uma aba vale para todas as outras.

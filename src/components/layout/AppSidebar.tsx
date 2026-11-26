@@ -1,5 +1,17 @@
-import { useState } from "react";
-import { LayoutList, Plus, Settings2, Users, LogOut, User as UserIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  ChevronDown,
+  GitCompareArrows,
+  LayoutDashboard,
+  LayoutList,
+  Plus,
+  Settings2,
+  Users,
+  LogOut,
+  User as UserIcon,
+} from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import {
   Sidebar,
@@ -11,8 +23,11 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAuth } from "@/contexts/AuthContext";
 import { RoleEnum, ROLE_LABELS } from "@/lib/api/models";
@@ -30,6 +45,16 @@ const adminItems = [
   { title: "Usuários", url: "/admin/usuarios", icon: Users },
 ];
 
+/** Submenu "Dashboards" (Analista/Admin) */
+const dashboardItems = [
+  { title: "Dashboards gerais", url: "/dashboards/gerais", icon: BarChart3 },
+  { title: "Comparação de modelos", url: "/dashboards/comparacao", icon: GitCompareArrows },
+];
+
+const itemClass =
+  "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition hover:bg-sidebar-accent hover:text-sidebar-foreground";
+const activeItemClass = "!bg-primary !text-primary-foreground hover:!bg-primary";
+
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === "collapsed";
@@ -37,7 +62,18 @@ export function AppSidebar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const items = user?.role === RoleEnum.Admin ? [...baseItems, ...adminItems] : baseItems;
+  const isStaff = user?.role === RoleEnum.Admin || user?.role === RoleEnum.Manager;
+  const inDashboards = location.pathname.startsWith("/dashboards");
+  const [dashboardsOpen, setDashboardsOpen] = useState(inDashboards);
+
+  // Entrar numa página de dashboard (link direto, voltar do navegador) abre o grupo
+  useEffect(() => {
+    if (inDashboards) setDashboardsOpen(true);
+  }, [inDashboards]);
 
   return (
     <Sidebar collapsible="icon" className="border-r-0">
@@ -67,10 +103,8 @@ export function AppSidebar() {
                     <NavLink
                       to={item.url}
                       end
-                      className={cn(
-                        "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                      )}
-                      activeClassName="!bg-primary !text-primary-foreground hover:!bg-primary"
+                      className={cn(itemClass)}
+                      activeClassName={activeItemClass}
                     >
                       <item.icon className="size-4 shrink-0" />
                       {!collapsed && <span>{item.title}</span>}
@@ -78,6 +112,48 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+
+              {isStaff && (
+                <Collapsible open={dashboardsOpen} onOpenChange={setDashboardsOpen} asChild>
+                  <SidebarMenuItem>
+                    <CollapsibleTrigger asChild>
+                      <SidebarMenuButton
+                        tooltip="Dashboards"
+                        aria-expanded={dashboardsOpen}
+                        // Com o menu recolhido (só ícones) o submenu fica oculto: o ícone leva direto aos dashboards
+                        onClick={(e) => {
+                          if (collapsed) {
+                            e.preventDefault();
+                            navigate("/dashboards/gerais");
+                          }
+                        }}
+                        className={cn(itemClass, "h-auto", inDashboards && "text-sidebar-foreground")}
+                      >
+                        <LayoutDashboard className="size-4 shrink-0" />
+                        {!collapsed && <span>Dashboards</span>}
+                        {!collapsed && (
+                          <ChevronDown
+                            className={cn("ml-auto size-4 transition-transform", dashboardsOpen && "rotate-180")}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </SidebarMenuButton>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <SidebarMenuSub className="mx-0 ml-4 mt-1 px-2">
+                        {dashboardItems.map((item) => (
+                          <SidebarMenuSubItem key={item.url}>
+                            <NavLink to={item.url} end className={cn(itemClass, "gap-2 px-2 py-1.5 text-[13px]")} activeClassName={activeItemClass}>
+                              <item.icon className="size-4 shrink-0" />
+                              <span className="truncate">{item.title}</span>
+                            </NavLink>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    </CollapsibleContent>
+                  </SidebarMenuItem>
+                </Collapsible>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

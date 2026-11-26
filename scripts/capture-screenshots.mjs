@@ -127,6 +127,25 @@ async function openFirstTicket(page) {
   await page.getByText("Após repriorizar").waitFor();
   await shot(page, "07-repriorizar");
   await page.getByRole("button", { name: "Cancelar" }).click();
+
+  // Dashboards (Analista/Admin): "Todo o período", para não depender da data em que a carga de exemplo rodou
+  const allPeriod = async () => {
+    await page.getByRole("combobox", { name: "Período" }).click();
+    await page.getByRole("option", { name: "Todo o período" }).click();
+    await page.waitForLoadState("networkidle");
+  };
+  await page.getByRole("button", { name: "Dashboards" }).click();
+  await page.getByRole("link", { name: "Dashboards gerais" }).click();
+  await page.getByText("Volume por status").waitFor();
+  await allPeriod();
+  await page.evaluate(() => document.activeElement?.blur?.()); // tira o foco do seletor de período
+  await shot(page, "16-dashboards-gerais");
+
+  await page.getByRole("link", { name: "Comparação de modelos" }).click();
+  await page.getByText("Matriz de concordância").waitFor();
+  await allPeriod();
+  await page.evaluate(() => document.activeElement?.blur?.()); // tira o foco do seletor de período
+  await shot(page, "17-comparacao-modelos");
   await context.close();
 }
 

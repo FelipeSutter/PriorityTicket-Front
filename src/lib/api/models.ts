@@ -88,6 +88,59 @@ export interface TicketStatusLog {
   endedAt: string | null;
 }
 
+// ---------------------------------------------------------------- Dashboards
+/** Períodos do filtro dos dashboards (null = todo o período) */
+export type DashboardPeriod = 7 | 30 | 90 | 365 | null;
+
+export interface DashboardOverview {
+  days: number | null;
+  totalTickets: number;
+  activeTickets: number;
+  resolvedTickets: number;
+  /** segundos; null = nenhum chamado resolvido */
+  averageResolutionSeconds: number | null;
+  byStatus: { status: StatusEnum; total: number }[];
+  byPriorityLevel: { priorityLevel: PriorityLevelEnum; total: number }[];
+  /** tempo médio em cada status (registros do histórico já encerrados) */
+  timeInStatus: { status: StatusEnum; averageSeconds: number; samples: number }[];
+  timeByPriorityLevel: {
+    priorityLevel: PriorityLevelEnum;
+    tickets: number;
+    averageFirstResponseSeconds: number | null;
+    averageResolutionSeconds: number | null;
+    resolved: number;
+  }[];
+}
+
+export interface ModelDivergence {
+  ticketId: string;
+  ticketName: string;
+  weightedLevel: PriorityLevelEnum;
+  weightedScore: number;
+  matrixLevel: PriorityLevelEnum;
+  impact: number;
+  urgency: number;
+  reason: string;
+}
+
+export interface ModelComparison {
+  days: number | null;
+  /** false quando as variáveis "Impacto" e "Urgência" não existem */
+  available: boolean;
+  message: string | null;
+  impactVariableName: string | null;
+  urgencyVariableName: string | null;
+  comparedTickets: number;
+  agreementCount: number;
+  /** 0–100 */
+  agreementPercent: number;
+  weightedHigher: number;
+  weightedLower: number;
+  /** matrix[nível ponderado][nível da matriz], níveis 0 (Baixo) a 3 (Crítico) */
+  matrix: number[][];
+  divergences: ModelDivergence[];
+}
+
 export interface Comment {
   id: string;
   content: string;

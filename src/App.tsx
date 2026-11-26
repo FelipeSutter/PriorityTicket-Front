@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -14,6 +14,8 @@ import TicketDetail from "./pages/TicketDetail.tsx";
 import CreateTicket from "./pages/CreateTicket.tsx";
 import AdminVariables from "./pages/AdminVariables.tsx";
 import AdminUsers from "./pages/AdminUsers.tsx";
+import DashboardOverview from "./pages/DashboardOverview.tsx";
+import ModelComparison from "./pages/ModelComparison.tsx";
 import { RoleEnum } from "@/lib/api/models";
 import { createQueryClient } from "@/lib/api/queries";
 
@@ -46,6 +48,23 @@ const App = () => (
                 element={
                   <ProtectedRoute roles={[RoleEnum.Admin]}>
                     <AdminVariables />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/dashboards" element={<Navigate to="/dashboards/gerais" replace />} />
+              <Route
+                path="/dashboards/gerais"
+                element={
+                  <ProtectedRoute roles={[RoleEnum.Admin, RoleEnum.Manager]}>
+                    <DashboardOverview />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboards/comparacao"
+                element={
+                  <ProtectedRoute roles={[RoleEnum.Admin, RoleEnum.Manager]}>
+                    <ModelComparison />
                   </ProtectedRoute>
                 }
               />

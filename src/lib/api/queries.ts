@@ -19,6 +19,9 @@ export const queryKeys = {
     ["tickets", "list", scope, params] as const,
   ticket: (id: string) => ["tickets", "detail", id] as const,
   ticketHistory: (id: string) => ["tickets", "history", id] as const,
+  /** Dashboards ficam sob "tickets": qualquer alteração de chamado também os atualiza */
+  dashboardOverview: (days: number | null) => ["tickets", "dashboard", "overview", days] as const,
+  modelComparison: (days: number | null) => ["tickets", "dashboard", "comparison", days] as const,
   comments: (ticketId: string) => ["comments", ticketId] as const,
   /** Variáveis ativas (criação de chamado e prévia da repriorização) */
   activeVariables: ["variables", "active"] as const,
