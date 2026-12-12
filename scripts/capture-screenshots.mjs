@@ -99,7 +99,7 @@ async function openFirstTicket(page) {
   await page.waitForURL("**/admin/usuarios");
   await shot(page, "10-usuarios");
 
-  await page.getByRole("button", { name: "Abrir menu do usuário" }).click();
+  await page.getByTitle("Abrir menu do usuário").click();
   await page.getByText("Perfil", { exact: true }).click();
   await page.getByRole("dialog").waitFor();
   await page.keyboard.press("End"); // tira a seleção automática do campo nome

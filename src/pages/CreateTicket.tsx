@@ -91,9 +91,9 @@ export default function CreateTicket() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       {/* Breadcrumb */}
-      <div className="mb-6 flex items-center gap-3 text-sm text-muted-foreground">
+      <div className="mb-3 flex items-center gap-3 text-sm text-muted-foreground">
         <Link to="/chamados" className="hover:text-foreground">
           Meus chamados
         </Link>
@@ -101,90 +101,86 @@ export default function CreateTicket() {
         <span className="text-foreground">novo chamado</span>
       </div>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mb-3 -ml-2 text-muted-foreground"
-        onClick={() => navigate(-1)}
-      >
-        <ArrowLeft className="mr-1 size-4" /> Voltar
-      </Button>
-
-      <h1 className="mb-8 text-3xl font-bold text-primary">Criação de chamado</h1>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 text-muted-foreground"
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft className="mr-1 size-4" /> Voltar
+        </Button>
+        <h1 className="text-3xl font-bold text-primary">Criação de chamado</h1>
+      </div>
 
       {/* Formulário */}
-      <Card className="p-6 sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-8">
-            <div>
-              <h2 className="text-base font-semibold text-foreground">Informações</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Configure as variáveis baseado no nível de prioridade do chamado.
+      <Card className="p-5 sm:p-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Informações</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Descreva o problema e informe um valor de 1 a 5 para cada variável.
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="title" className="text-sm font-medium">
+              Título
+            </Label>
+            <Input
+              id="title"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Digite um título para o chamado"
+              disabled={submitting}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="description" className="text-sm font-medium">
+              Descrição
+            </Label>
+            <Textarea
+              id="description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Descreva o que está acontecendo"
+              rows={3}
+              className="resize-y"
+              disabled={submitting}
+            />
+          </div>
+
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-medium text-foreground">Variáveis</legend>
+
+            {loadingVars && (
+              <div className="grid gap-4 md:grid-cols-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            )}
+
+            {!loadingVars && varsError && (
+              <p className="text-sm text-destructive">
+                Não foi possível carregar variáveis: {varsError}
               </p>
-            </div>
+            )}
 
-            <div className="space-y-2">
-              <Label
-                htmlFor="title"
-                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-              >
-                Título
-              </Label>
-              <Input
-                id="title"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Digite um título para o chamado"
-                className="rounded-none border-0 border-b border-border bg-transparent px-0 text-base shadow-none focus-visible:border-primary focus-visible:ring-0"
-                disabled={submitting}
-              />
-            </div>
+            {!loadingVars && !varsError && variables.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                Nenhuma variável cadastrada. Solicite ao administrador para configurar.
+              </p>
+            )}
 
-            <div className="space-y-2">
-              <Label
-                htmlFor="description"
-                className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-              >
-                Descrição
-              </Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Descreva o que está acontecendo"
-                rows={5}
-                className="resize-none rounded-none border-0 border-b border-border bg-transparent px-0 text-base shadow-none focus-visible:border-primary focus-visible:ring-0"
-                disabled={submitting}
-              />
-            </div>
-
-            <div className="space-y-4 pt-2">
-              <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Variáveis
-              </Label>
-
-              {loadingVars && (
-                <div className="space-y-3">
-                  {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} className="h-14 w-full" />
-                  ))}
-                </div>
-              )}
-
-              {!loadingVars && varsError && (
-                <p className="text-sm text-destructive">
-                  Não foi possível carregar variáveis: {varsError}
-                </p>
-              )}
-
-              {!loadingVars && !varsError && variables.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Nenhuma variável cadastrada. Solicite ao administrador para configurar.
-                </p>
-              )}
-
-              {!loadingVars &&
-                variables.map((v) => (
+            {!loadingVars && variables.length > 0 && (
+              <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+                {variables.map((v) => (
                   <div key={v.id} className="space-y-1.5">
+                    <Label htmlFor={`var-${v.id}`} className="text-sm font-medium">
+                      {v.name}
+                    </Label>
                     <Select
                       value={values[v.id] !== undefined ? String(values[v.id]) : undefined}
                       onValueChange={(val) =>
@@ -192,8 +188,12 @@ export default function CreateTicket() {
                       }
                       disabled={submitting}
                     >
-                      <SelectTrigger className="h-12 w-full rounded-md border-border bg-background text-base">
-                        <SelectValue placeholder={v.name} />
+                      <SelectTrigger
+                        id={`var-${v.id}`}
+                        className="w-full bg-background"
+                        aria-describedby={v.description ? `var-desc-${v.id}` : undefined}
+                      >
+                        <SelectValue placeholder="Selecione um valor" />
                       </SelectTrigger>
                       <SelectContent>
                         {VALUE_OPTIONS.map((opt) => (
@@ -204,25 +204,25 @@ export default function CreateTicket() {
                       </SelectContent>
                     </Select>
                     {v.description && (
-                      <p className="text-xs italic text-muted-foreground">{v.description}</p>
+                      <p id={`var-desc-${v.id}`} className="text-xs text-muted-foreground">
+                        {v.description}
+                      </p>
                     )}
                   </div>
                 ))}
-            </div>
+              </div>
+            )}
+          </fieldset>
 
+          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              Será feito um cálculo de priorização em cima das variáveis e dos valores informados
-              antes da atuação do chamado.
+              A prioridade é calculada a partir dos valores informados assim que o chamado é aberto.
             </p>
-
-            <Button
-              type="submit"
-              className="h-12 w-full bg-foreground text-background hover:bg-foreground/90"
-              disabled={!canSubmit || submitting}
-            >
+            <Button type="submit" className="sm:min-w-40" disabled={!canSubmit || submitting}>
               {submitting ? "Criando chamado..." : "Criar chamado"}
             </Button>
-          </form>
+          </div>
+        </form>
       </Card>
     </div>
   );

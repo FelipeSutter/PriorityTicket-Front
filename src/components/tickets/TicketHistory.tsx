@@ -31,7 +31,7 @@ export function TicketHistory({ ticketId }: Props) {
   const error = query.error?.message ?? null;
 
   return (
-    <Card className="mt-6 p-6">
+    <Card className="mt-4 p-5">
       <h3 className="flex items-center gap-2 text-lg font-semibold text-primary">
         <History className="size-5" aria-hidden="true" />
         Histórico de status
@@ -52,7 +52,7 @@ export function TicketHistory({ ticketId }: Props) {
       )}
 
       {!loading && !error && items.length > 0 && (
-        <ol className="mt-5 space-y-0">
+        <ol className="mt-4 space-y-0">
           {items.map((item, index) => {
             const current = item.endedAt === null;
             return (

@@ -166,9 +166,14 @@ export function AppSidebar() {
               <button
                 type="button"
                 className="flex w-full items-center gap-3 rounded-md p-1 text-left transition hover:bg-sidebar-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-                aria-label="Abrir menu do usuário"
+                // Expandido, o nome e o e-mail visíveis já nomeiam o botão (WCAG 2.5.3); recolhido, só há as iniciais
+                aria-label={collapsed ? `Abrir menu do usuário ${user.name}` : undefined}
+                title="Abrir menu do usuário"
               >
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-foreground">
+                <div
+                  aria-hidden="true"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-foreground"
+                >
                   {getInitials(user.name)}
                 </div>
                 {!collapsed && (

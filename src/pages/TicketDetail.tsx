@@ -269,7 +269,7 @@ export default function TicketDetail() {
   return (
     <div className="mx-auto max-w-6xl">
       {/* Breadcrumb + back */}
-      <div className="mb-6 flex items-center gap-3 text-sm text-muted-foreground">
+      <div className="mb-3 flex items-center gap-3 text-sm text-muted-foreground">
         <Link to="/chamados" className="hover:text-foreground">
           Meus chamados
         </Link>
@@ -277,19 +277,20 @@ export default function TicketDetail() {
         <span className="text-foreground">detalhes</span>
       </div>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mb-3 -ml-2 text-muted-foreground"
-        onClick={() => navigate(-1)}
-      >
-        <ArrowLeft className="mr-1 size-4" /> Voltar
-      </Button>
-
-      <h1 className="mb-8 text-3xl font-bold text-primary">Chamado detalhado</h1>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-2 text-muted-foreground"
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft className="mr-1 size-4" /> Voltar
+        </Button>
+        <h1 className="text-3xl font-bold text-primary">Chamado detalhado</h1>
+      </div>
 
       {loading && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Skeleton className="h-64" />
           <Skeleton className="h-64" />
         </div>
@@ -303,9 +304,9 @@ export default function TicketDetail() {
 
       {!loading && !error && ticket && (
         <>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             {/* Card esquerdo - dados do ticket */}
-            <Card className="p-6">
+            <Card className="p-5">
               <div className="mb-4 flex items-start justify-between gap-3">
                 <h2 className="text-lg font-semibold text-foreground">{ticket.name}</h2>
                 {canChangeStatus ? (
@@ -358,11 +359,11 @@ export default function TicketDetail() {
                   Este chamado já está atribuído a outro analista e não pode ser transferido.
                 </p>
               )}
-              <div className="mb-6">
+              <div className="mb-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Descrição</p>
                 <p className="mt-1 text-sm text-foreground">{ticket.description}</p>
               </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 text-sm">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     Nível de prioridade
@@ -392,7 +393,7 @@ export default function TicketDetail() {
                 </div>
               </div>
               {canReprioritize && (
-                <div className="mt-6 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-4 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-muted-foreground">
                     Recalcula o score com os pesos atuais das variáveis.
                   </p>
@@ -404,8 +405,8 @@ export default function TicketDetail() {
             </Card>
 
             {/* Card direito - criador + analista + variáveis */}
-            <Card className="p-6">
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <Card className="p-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted-foreground">
                     Usuário que criou o chamado
@@ -444,14 +445,14 @@ export default function TicketDetail() {
                 </div>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-4">
                 <p className="text-sm font-medium text-foreground">Variáveis</p>
-                <div className="mt-3 space-y-3">
+                <div className="mt-2 space-y-2">
                   {ticket.variables?.length ? (
                     ticket.variables.map((v) => (
                       <div
                         key={v.id}
-                        className="flex items-start justify-between gap-4 border-b border-border/60 pb-3 last:border-0"
+                        className="flex items-center justify-between gap-4 border-b border-border/60 pb-2 last:border-0"
                       >
                         <div>
                           <p className="text-sm font-medium text-foreground">
@@ -465,15 +466,17 @@ export default function TicketDetail() {
                           <p className="text-xs text-muted-foreground">Valor: {v.value}</p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                            Peso aplicado
-                          </p>
-                          <p className="text-sm font-medium text-foreground">
-                            {Number(v.weightApplied).toFixed(2)}
+                          <p className="text-xs text-muted-foreground">
+                            Peso aplicado{" "}
+                            <span className="font-medium text-foreground">
+                              {Number(v.weightApplied).toFixed(2)}
+                            </span>
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {v.value} × {Number(v.weightApplied).toFixed(2)} ={" "}
-                            {(v.value * Number(v.weightApplied)).toFixed(2)}
+                            <span className="font-medium text-foreground">
+                              {(v.value * Number(v.weightApplied)).toFixed(2)}
+                            </span>
                           </p>
                         </div>
                       </div>
@@ -580,7 +583,7 @@ export default function TicketDetail() {
           <TicketHistory ticketId={ticket.id} />
 
           {/* Comentários */}
-          <Card className="mt-6 p-6">
+          <Card className="mt-4 p-5">
             <h3 className="text-lg font-semibold text-primary">Comentários</h3>
             <div className="mt-4 rounded-lg border border-border bg-muted/40 p-3">
               <Textarea

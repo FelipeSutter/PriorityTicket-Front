@@ -32,7 +32,8 @@ All colors MUST be HSL.
     --secondary-foreground: 220 7% 9%;
 
     --muted: 220 8% 95%;
-    --muted-foreground: 222 8% 56%;
+    /* 44% de luminosidade: contraste de pelo menos 4,5:1 sobre o fundo branco e os cinzas claros (WCAG 1.4.3) */
+    --muted-foreground: 222 8% 44%;
 
     --accent: 247 78% 29%;
     --accent-foreground: 0 0% 100%;

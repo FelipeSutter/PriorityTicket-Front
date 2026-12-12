@@ -98,21 +98,21 @@ export default function Tickets() {
   return (
     <div className="mx-auto max-w-7xl">
       {/* Header com filtros */}
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h1 className="text-3xl font-bold text-primary">{isStaff ? "Chamados" : "Meus chamados"}</h1>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative">
+        <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
+          <div className="relative md:w-56">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar título ou descrição"
-              className="w-full bg-background pl-9 sm:w-56"
+              className="w-full bg-background pl-9"
               maxLength={200}
             />
           </div>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-56 bg-background" aria-label="Filtrar por status">
+            <SelectTrigger className="w-full bg-background md:w-52" aria-label="Filtrar por status">
               <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -125,7 +125,7 @@ export default function Tickets() {
             </SelectContent>
           </Select>
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="w-full sm:w-52 bg-background" aria-label="Filtrar por nível de prioridade">
+            <SelectTrigger className="w-full bg-background md:w-52" aria-label="Filtrar por nível de prioridade">
               <SelectValue placeholder="Nível de priorização" />
             </SelectTrigger>
             <SelectContent>
@@ -149,20 +149,20 @@ export default function Tickets() {
 
       <Card className="overflow-hidden">
         {/* Cabeçalho da tabela */}
-        <div className="hidden grid-cols-[140px_1fr_1.4fr_140px_140px_140px_100px] gap-4 border-b border-border px-6 py-4 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid">
+        <div className="hidden grid-cols-[120px_150px_1fr_140px_120px_60px_70px] gap-4 border-b border-border px-5 py-3 text-xs font-medium uppercase tracking-wide text-muted-foreground xl:grid">
           <div>Atualizado em</div>
-          <div>Analista responsável</div>
+          <div>Analista</div>
           <div>Título</div>
           <div>Status</div>
-          <div>Nível de prioridade</div>
-          <div>Score de prioridade</div>
+          <div>Prioridade</div>
+          <div>Score</div>
           <div className="text-right" />
         </div>
 
         {loading && (
           <div className="divide-y divide-border">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="px-6 py-5">
+              <div key={i} className="px-5 py-3">
                 <Skeleton className="h-5 w-full" />
               </div>
             ))}
@@ -195,7 +195,7 @@ export default function Tickets() {
             {tickets.map((t) => (
               <div
                 key={t.id}
-                className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[140px_1fr_1.4fr_140px_140px_140px_100px] lg:items-center lg:gap-4"
+                className="grid grid-cols-2 gap-x-3 gap-y-2 px-5 py-3 transition hover:bg-muted/40 xl:grid-cols-[120px_150px_1fr_140px_120px_60px_70px] xl:items-center xl:gap-4"
               >
                 <div className="text-sm text-muted-foreground">
                   {formatDateTime(t.updatedAt ?? t.createdAt)}
@@ -205,7 +205,7 @@ export default function Tickets() {
                     <span className="text-muted-foreground">Sem analista</span>
                   )}
                 </div>
-                <div className="col-span-2 text-sm font-medium text-foreground lg:col-span-1">
+                <div className="col-span-2 text-sm font-medium text-foreground xl:col-span-1">
                   {t.name}
                   {isStaff && t.userName && (
                     <span className="block text-xs font-normal text-muted-foreground">

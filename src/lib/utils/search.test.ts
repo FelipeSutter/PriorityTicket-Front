@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { filterBySearch, normalizeSearchText } from "./search";
 import { normalizePaged } from "@/lib/api/http";
 
-const pessoas = Array.from({ length: 12 }, (_, i) => ({
+type Pessoa = { name: string; email: string };
+
+const pessoas: Pessoa[] = Array.from({ length: 12 }, (_, i) => ({
   name: i === 11 ? "Patrícia Gomes" : `Pessoa ${i + 1}`,
   email: i === 11 ? "patricia.gomes@priorityticket.com" : `pessoa${i + 1}@priorityticket.com`,
 }));
-const campos = (p: { name: string; email: string }) => [p.name, p.email];
+const campos = (p: Pessoa) => [p.name, p.email];
 
 describe("busca nas listagens", () => {
   it("ignora acentos e maiúsculas", () => {
@@ -20,9 +22,9 @@ describe("busca nas listagens", () => {
 
   it("encontra um item que estaria na segunda página", () => {
     // Sem busca, a Patrícia fica na página 2 (10 itens por página)
-    expect(normalizePaged(pessoas, 1, 10).data.map((p) => p.name)).not.toContain("Patrícia Gomes");
+    expect(normalizePaged<Pessoa>(pessoas, 1, 10).data.map((p) => p.name)).not.toContain("Patrícia Gomes");
 
-    const resultado = normalizePaged(filterBySearch(pessoas, "patricia", campos), 1, 10);
+    const resultado = normalizePaged<Pessoa>(filterBySearch(pessoas, "patricia", campos), 1, 10);
     expect(resultado.data.map((p) => p.name)).toEqual(["Patrícia Gomes"]);
     expect(resultado.totalItems).toBe(1);
     expect(resultado.totalPages).toBe(1);

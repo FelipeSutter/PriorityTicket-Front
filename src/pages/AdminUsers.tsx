@@ -99,9 +99,9 @@ export default function AdminUsers() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <h1 className="text-3xl font-bold text-primary">Usuários</h1>
-        <div className="relative">
+        <div className="relative w-full sm:w-56">
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -113,7 +113,7 @@ export default function AdminUsers() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="hidden grid-cols-[160px_1fr_1.4fr_180px_60px] gap-4 border-b border-border px-6 py-4 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid">
+        <div className="hidden grid-cols-[160px_1fr_1.4fr_180px_60px] gap-4 border-b border-border px-5 py-3 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid">
           <div>Atualizado em</div>
           <div>Nome do usuário</div>
           <div>E-mail</div>
@@ -124,7 +124,7 @@ export default function AdminUsers() {
         {loading && (
           <div className="divide-y divide-border">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="px-6 py-5">
+              <div key={i} className="px-5 py-3">
                 <Skeleton className="h-5 w-full" />
               </div>
             ))}
@@ -150,7 +150,7 @@ export default function AdminUsers() {
               return (
                 <div
                   key={u.id}
-                  className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[160px_1fr_1.4fr_180px_60px] lg:items-center lg:gap-4"
+                  className="grid grid-cols-2 gap-x-3 gap-y-2 px-5 py-2.5 transition hover:bg-muted/40 lg:grid-cols-[160px_1fr_1.4fr_180px_60px] lg:items-center lg:gap-4"
                 >
                   <div className="text-sm text-muted-foreground">{formatDateTime(u.updatedAt || u.createdAt)}</div>
                   <div className="text-sm font-medium text-foreground">{u.name}</div>
