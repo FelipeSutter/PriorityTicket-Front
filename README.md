@@ -303,13 +303,12 @@ Para ver as telas **sem a API**:
 $env:VITE_USE_MOCK="true"; npm run dev
 ```
 
-### Usuários de exemplo (com a carga de exemplo da API)
+### Usuários de teste (com a carga de exemplo da API)
 
-| Perfil        | E-mail                            | Senha       |
-| ------------- | --------------------------------- | ----------- |
-| Administrador | `admin@priorityticket.com`        | `Admin@123` |
-| Analista      | `bruno.lima@priorityticket.com`   | `Teste@123` |
-| Usuário       | `carla.mendes@priorityticket.com` | `Teste@123` |
+| Perfil   | E-mail                              | Senha       |
+| -------- | ----------------------------------- | ----------- |
+| Analista | `analista.teste@priorityticket.com` | `Demo@2026` |
+| Usuário  | `usuario.teste@priorityticket.com`  | `Demo@2026` |
 
 ### Scripts
 

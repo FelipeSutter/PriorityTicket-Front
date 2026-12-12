@@ -15,19 +15,21 @@ import { invalidateTickets, queryKeys } from "@/lib/api/queries";
 import { VariableFormDialog } from "@/components/variables/VariableFormDialog";
 
 const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function AdminVariables() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Variable | null>(null);
   const queryClient = useQueryClient();
 
   const query = useQuery({
-    queryKey: queryKeys.variablesPage(page, PAGE_SIZE),
-    queryFn: () => variableService.listPaged({ page, pageSize: PAGE_SIZE }),
+    queryKey: queryKeys.variablesPage(page, PAGE_SIZE, debouncedSearch),
+    queryFn: () => variableService.listPaged({ page, pageSize: PAGE_SIZE, search: debouncedSearch }),
     placeholderData: keepPreviousData,
   });
   const variables = useMemo(() => query.data?.data ?? [], [query.data]);
@@ -47,15 +49,15 @@ export default function AdminVariables() {
     });
   }, [query.error, toast]);
 
+  // A busca vale para todas as variáveis, não só para a página aberta
   useEffect(() => {
-    setPage(1);
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
   }, [search]);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return variables;
-    return variables.filter((v) => v.name.toLowerCase().includes(term));
-  }, [variables, search]);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   // Depois de todos os hooks (regra de hooks do React)
   if (user && user.role !== RoleEnum.Admin) {
@@ -117,7 +119,7 @@ export default function AdminVariables() {
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && variables.length === 0 && (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-medium text-foreground">Nenhuma variável encontrada</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -126,9 +128,9 @@ export default function AdminVariables() {
           </div>
         )}
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && variables.length > 0 && (
           <div className="divide-y divide-border">
-            {filtered.map((v) => (
+            {variables.map((v) => (
               <div
                 key={v.id}
                 className="grid grid-cols-2 gap-3 px-6 py-5 transition hover:bg-muted/40 lg:grid-cols-[160px_1fr_2fr_100px_60px] lg:items-center lg:gap-4"

@@ -210,6 +210,8 @@ export interface UpdateUserRequest {
 export interface PageRequest {
   page?: number;
   pageSize?: number;
+  /** Termo de busca aplicado à lista inteira, antes da paginação */
+  search?: string;
 }
 
 /** Status que analistas/administradores podem escolher (os demais são definidos pelo sistema) */

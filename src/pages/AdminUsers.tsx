@@ -24,19 +24,21 @@ import { formatDateTime } from "@/lib/utils/avatar";
 import { invalidateTickets, queryKeys } from "@/lib/api/queries";
 
 const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function AdminUsers() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [toDelete, setToDelete] = useState<User | null>(null);
   const [deleting, setDeleting] = useState(false);
   const queryClient = useQueryClient();
 
   const query = useQuery({
-    queryKey: queryKeys.usersPage(page, PAGE_SIZE),
-    queryFn: () => userService.listPaged({ page, pageSize: PAGE_SIZE }),
+    queryKey: queryKeys.usersPage(page, PAGE_SIZE, debouncedSearch),
+    queryFn: () => userService.listPaged({ page, pageSize: PAGE_SIZE, search: debouncedSearch }),
     placeholderData: keepPreviousData,
   });
   const users = useMemo(() => query.data?.data ?? [], [query.data]);
@@ -56,17 +58,15 @@ export default function AdminUsers() {
     });
   }, [query.error, toast]);
 
+  // A busca vale para todos os usuários, não só para a página aberta
   useEffect(() => {
-    setPage(1);
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
   }, [search]);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return users;
-    return users.filter(
-      (u) => u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term),
-    );
-  }, [users, search]);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   // Depois de todos os hooks (regra de hooks do React)
   if (user && user.role !== RoleEnum.Admin) {
@@ -137,15 +137,15 @@ export default function AdminUsers() {
           </div>
         )}
 
-        {!loading && !error && filtered.length === 0 && (
+        {!loading && !error && users.length === 0 && (
           <div className="px-6 py-16 text-center">
             <p className="text-base font-medium text-foreground">Nenhum usuário encontrado</p>
           </div>
         )}
 
-        {!loading && !error && filtered.length > 0 && (
+        {!loading && !error && users.length > 0 && (
           <div className="divide-y divide-border">
-            {filtered.map((u) => {
+            {users.map((u) => {
               const isSelf = u.id === user?.id;
               return (
                 <div

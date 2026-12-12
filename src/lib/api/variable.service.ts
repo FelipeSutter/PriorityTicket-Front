@@ -2,6 +2,7 @@ import { apiRequest, normalizePaged } from "./http";
 import { USE_MOCK } from "./config";
 import { delay, genId, mockNow, mockState } from "./mock/db";
 import type { PagedResult, PageRequest, Variable } from "./models";
+import { filterBySearch } from "@/lib/utils/search";
 
 export interface VariablePayload {
   name: string;
@@ -38,10 +39,15 @@ export const variableService = {
     return variableService.listPaged({ pageSize: 1000 }).then((r) => r.data);
   },
   listPaged(params: PageRequest = {}): Promise<PagedResult<Variable>> {
-    const { page = 1, pageSize = 10 } = params;
+    const { page = 1, pageSize = 10, search } = params;
+    const byName = (v: Variable) => [v.name];
     if (USE_MOCK) {
-      const all = [...mockState.variables].sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      const all = filterBySearch(
+        [...mockState.variables].sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        ),
+        search,
+        byName,
       );
       const start = (page - 1) * pageSize;
       return delay(
@@ -52,8 +58,13 @@ export const variableService = {
         ),
       );
     }
+    // O back-end devolve a lista inteira: a busca é aplicada a todas as variáveis antes de paginar
     return apiRequest<unknown>(`/Variable/list?page=${page}&pageSize=${pageSize}`).then((res) =>
-      normalizePaged<Variable>(res, page, pageSize),
+      normalizePaged<Variable>(
+        Array.isArray(res) ? filterBySearch(res as Variable[], search, byName) : res,
+        page,
+        pageSize,
+      ),
     );
   },
   update(id: string, payload: VariablePayload) {

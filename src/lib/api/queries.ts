@@ -25,9 +25,11 @@ export const queryKeys = {
   comments: (ticketId: string) => ["comments", ticketId] as const,
   /** Variáveis ativas (criação de chamado e prévia da repriorização) */
   activeVariables: ["variables", "active"] as const,
-  variablesPage: (page: number, pageSize: number) => ["variables", "page", page, pageSize] as const,
+  variablesPage: (page: number, pageSize: number, search = "") =>
+    ["variables", "page", page, pageSize, search] as const,
   variables: ["variables"] as const,
-  usersPage: (page: number, pageSize: number) => ["users", "page", page, pageSize] as const,
+  usersPage: (page: number, pageSize: number, search = "") =>
+    ["users", "page", page, pageSize, search] as const,
   users: ["users"] as const,
 };
 

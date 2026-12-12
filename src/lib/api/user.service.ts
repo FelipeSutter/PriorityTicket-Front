@@ -1,6 +1,7 @@
 import { apiRequest, normalizePaged } from "./http";
 import { USE_MOCK } from "./config";
 import { delay, genId, mockNow, mockState } from "./mock/db";
+import { filterBySearch } from "@/lib/utils/search";
 import type {
   ChangePasswordRequest,
   PagedResult,
@@ -42,11 +43,16 @@ export const userService = {
     return userService.listPaged({ pageSize: 1000 }).then((r) => r.data);
   },
   listPaged(params: PageRequest = {}): Promise<PagedResult<User>> {
-    const { page = 1, pageSize = 10 } = params;
+    const { page = 1, pageSize = 10, search } = params;
+    const byNameOrEmail = (u: User) => [u.name, u.email];
     if (USE_MOCK) {
-      const all = [...mockState.users].sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      const all = filterBySearch(
+        [...mockState.users].sort(
+          (a, b) =>
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+        ),
+        search,
+        byNameOrEmail,
       );
       const start = (page - 1) * pageSize;
       return delay(
@@ -62,9 +68,16 @@ export const userService = {
         ),
       );
     }
+    // O back-end devolve a lista inteira: a busca é aplicada a todos os usuários antes de paginar
     return apiRequest<unknown>(
       `/User/list?page=${page}&pageSize=${pageSize}`,
-    ).then((res) => normalizePaged<User>(res, page, pageSize));
+    ).then((res) =>
+      normalizePaged<User>(
+        Array.isArray(res) ? filterBySearch(res as User[], search, byNameOrEmail) : res,
+        page,
+        pageSize,
+      ),
+    );
   },
   /** Atualiza nome/e-mail. Sem `role`, o back-end mantém a função atual. */
   update(id: string, payload: UpdateUserRequest) {
